@@ -1,0 +1,6 @@
+ID,Name,Time,Mode,State,Comment
+8,"≤‚ ‘1","2026-6-22 16:00","once","enable",""
+9,"≤‚ ‘2","16:10","daily","disable",""
+10,"≤‚ ‘3","5 6 16:20","weekly","enable",""
+11,"≤‚ ‘3.5","Thu Fri 16:30","weekly","enable",""
+12,"≤‚ ‘4","2 15 30 31 16:40","monthly","enable",""

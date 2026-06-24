@@ -1,0 +1,391 @@
+// Microsoft Visual C++ generated resource script.
+//
+#include "resource.h"
+
+#define APSTUDIO_READONLY_SYMBOLS
+/////////////////////////////////////////////////////////////////////////////
+//
+// Generated from the TEXTINCLUDE 2 resource.
+//
+#ifndef APSTUDIO_INVOKED
+#include "targetver.h"
+#endif
+#include "afxres.h"
+#include "verrsrc.h"
+
+/////////////////////////////////////////////////////////////////////////////
+#undef APSTUDIO_READONLY_SYMBOLS
+
+/////////////////////////////////////////////////////////////////////////////
+// 中文(简体，中国) resources
+
+#if !defined(AFX_RESOURCE_DLL) || defined(AFX_TARG_CHS)
+LANGUAGE LANG_CHINESE, SUBLANG_CHINESE_SIMPLIFIED
+#pragma code_page(936)
+
+#ifdef APSTUDIO_INVOKED
+/////////////////////////////////////////////////////////////////////////////
+//
+// TEXTINCLUDE
+//
+
+1 TEXTINCLUDE 
+BEGIN
+    "resource.h\0"
+END
+
+2 TEXTINCLUDE 
+BEGIN
+    "#ifndef APSTUDIO_INVOKED\r\n"
+    "#include ""targetver.h""\r\n"
+    "#endif\r\n"
+    "#include ""afxres.h""\r\n"
+    "#include ""verrsrc.h""\r\n"
+    "\0"
+END
+
+3 TEXTINCLUDE 
+BEGIN
+    "#define _AFX_NO_SPLITTER_RESOURCES\r\n"
+    "#define _AFX_NO_OLE_RESOURCES\r\n"
+    "#define _AFX_NO_TRACKER_RESOURCES\r\n"
+    "#define _AFX_NO_PROPERTY_RESOURCES\r\n"
+    "\r\n"
+    "#if !defined(AFX_RESOURCE_DLL) || defined(AFX_TARG_CHS)\r\n"
+    "LANGUAGE 4, 2\r\n"
+    "#include ""res\\AlarmClock.rc2""  // 非 Microsoft Visual C++ 编辑的资源\r\n"
+    "#include ""l.CHS\\afxres.rc""      // 标准组件\r\n"
+    "#if !defined(_AFXDLL)\r\n"
+    "#include ""l.CHS\\afxribbon.rc""   // MFC 功能区和控制条资源\r\n"
+    "#endif\r\n"
+    "#endif\r\n"
+    "\0"
+END
+
+#endif    // APSTUDIO_INVOKED
+
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// Icon
+//
+
+// Icon with lowest ID value placed first to ensure application icon
+// remains consistent on all systems.
+IDR_MAINFRAME           ICON                    "res\\AlarmClock.ico"
+
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// Dialog
+//
+
+IDD_ABOUTBOX DIALOGEX 0, 0, 170, 62
+STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "关于 AlarmClock"
+FONT 9, "MS Shell Dlg", 0, 0, 0x1
+BEGIN
+    ICON            IDR_MAINFRAME,IDC_STATIC,14,14,21,20
+    LTEXT           "AlarmClock，版本 1.0",IDC_STATIC,42,14,114,8,SS_NOPREFIX
+    LTEXT           "版权所有 (C) 2026",IDC_STATIC,42,26,114,8
+    DEFPUSHBUTTON   "确定",IDOK,113,41,50,14,WS_GROUP
+END
+
+IDD_ALARMCLOCK_DIALOG DIALOGEX 0, 0, 420, 260
+STYLE DS_SETFONT | DS_FIXEDSYS | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME
+EXSTYLE WS_EX_APPWINDOW
+FONT 9, "MS Shell Dlg", 0, 0, 0x1
+BEGIN
+    LTEXT           "当前时间:",IDC_STATIC_CURRENT_TIME,10,10,58,14
+    CTEXT           "",IDC_STATIC_TIME_DISPLAY,72,7,338,15,SS_NOTIFY | NOT WS_GROUP | WS_TABSTOP
+    CTEXT           "",IDC_STATIC_DATE_DISPLAY,72,22,338,14,SS_NOTIFY | NOT WS_GROUP | WS_TABSTOP
+    EDITTEXT        IDC_EDIT_SEARCH,10,38,176,16,ES_AUTOHSCROLL
+    PUSHBUTTON      "搜索",IDC_BUTTON_SEARCH,192,37,48,18
+    PUSHBUTTON      "导出当前列表",IDC_BUTTON_EXPORT,248,37,76,18
+    CONTROL         "开机自启动",IDC_CHECK_AUTOSTART,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,332,39,78,14
+    CONTROL         "",IDC_ALARM_LIST,"SysListView32",LVS_REPORT | LVS_SHOWSELALWAYS | LVS_ALIGNLEFT | WS_BORDER | WS_VSCROLL | WS_HSCROLL | WS_TABSTOP,10,64,400,154
+    PUSHBUTTON      "添加闹钟",IDC_BUTTON_ADD,10,230,64,18
+    PUSHBUTTON      "Sort",IDC_BUTTON_SORT,80,230,64,18
+    PUSHBUTTON      "提醒",IDC_BUTTON_REMINDER,320,230,90,18
+END
+
+IDD_ALARM_EDIT_DIALOG DIALOGEX 0, 0, 361, 263
+STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
+EXSTYLE WS_EX_APPWINDOW
+FONT 9, "MS Shell Dlg", 0, 0, 0x1
+BEGIN
+    LTEXT           "名称:",IDC_STATIC,14,14,40,8
+    EDITTEXT        IDC_EDIT_NAME,60,12,260,14,ES_AUTOHSCROLL
+    LTEXT           "时间:",IDC_STATIC,14,34,40,8
+    EDITTEXT        IDC_EDIT_TIME,60,32,260,14,ES_AUTOHSCROLL | ES_READONLY
+    LTEXT           "备注:",IDC_STATIC,14,64,40,8
+    EDITTEXT        IDC_EDIT_NOTES,60,62,260,52,ES_MULTILINE | ES_AUTOHSCROLL | WS_VSCROLL
+    LTEXT           "模式：",IDC_STATIC,14,126,40,8
+    CONTROL         "",IDC_TAB_MODE,"SysTabControl32",WS_TABSTOP,60,124,258,99
+    DEFPUSHBUTTON   "确定",IDOK,104,235,60,18
+    PUSHBUTTON      "取消",IDCANCEL,194,235,60,18
+END
+
+IDD_ALARM_EDIT_ONCE_PAGE DIALOGEX 0, 0, 241, 89
+STYLE DS_SETFONT | DS_FIXEDSYS | DS_CONTROL | WS_CHILD | WS_VISIBLE
+FONT 9, "MS Shell Dlg", 0, 0, 0x1
+BEGIN
+    CONTROL         "",IDC_DYNAMIC_DATE,"SysDateTimePick32",DTS_SHORTDATECENTURYFORMAT | WS_TABSTOP,10,12,160,14
+    LTEXT           "时",IDC_STATIC,10,44,12,8
+    EDITTEXT        IDC_ONCE_HOUR,28,42,28,14,ES_CENTER | ES_NUMBER
+    CONTROL         "",IDC_ONCE_HOUR_SPIN,"msctls_updown32",UDS_WRAP | UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_ARROWKEYS,56,42,11,14
+    LTEXT           "分",IDC_STATIC,80,44,12,8
+    EDITTEXT        IDC_ONCE_MINUTE,98,42,28,14,ES_CENTER | ES_NUMBER
+    CONTROL         "",IDC_ONCE_MINUTE_SPIN,"msctls_updown32",UDS_WRAP | UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_ARROWKEYS,126,42,11,14
+END
+
+IDD_ALARM_EDIT_DAILY_PAGE DIALOGEX 0, 0, 241, 90
+STYLE DS_SETFONT | DS_FIXEDSYS | DS_CONTROL | WS_CHILD | WS_VISIBLE
+FONT 9, "MS Shell Dlg", 0, 0, 0x1
+BEGIN
+    LTEXT           "时",IDC_STATIC,10,22,12,8
+    EDITTEXT        IDC_ONCE_HOUR,28,20,28,14,ES_CENTER | ES_NUMBER
+    CONTROL         "",IDC_ONCE_HOUR_SPIN,"msctls_updown32",UDS_WRAP | UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_ARROWKEYS,56,20,11,14
+    LTEXT           "分",IDC_STATIC,80,22,12,8
+    EDITTEXT        IDC_ONCE_MINUTE,98,20,28,14,ES_CENTER | ES_NUMBER
+    CONTROL         "",IDC_ONCE_MINUTE_SPIN,"msctls_updown32",UDS_WRAP | UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_ARROWKEYS,126,20,11,14
+END
+
+IDD_ALARM_EDIT_WEEKLY_PAGE DIALOGEX 0, 0, 239, 89
+STYLE DS_SETFONT | DS_FIXEDSYS | DS_CONTROL | WS_CHILD | WS_VISIBLE
+FONT 9, "MS Shell Dlg", 0, 0, 0x1
+BEGIN
+    CONTROL         "",IDC_WEEKLY_LIST,"SysListView32",LVS_REPORT | LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP,10,10,91,71
+    LTEXT           "时",IDC_STATIC,120,22,12,8
+    EDITTEXT        IDC_WEEKLY_HOUR,138,20,28,14,ES_CENTER | ES_NUMBER
+    CONTROL         "",IDC_WEEKLY_HOUR_SPIN,"msctls_updown32",UDS_WRAP | UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_ARROWKEYS,166,20,11,14
+    LTEXT           "分",IDC_STATIC,120,52,12,8
+    EDITTEXT        IDC_WEEKLY_MINUTE,138,50,28,14,ES_CENTER | ES_NUMBER
+    CONTROL         "",IDC_WEEKLY_MINUTE_SPIN,"msctls_updown32",UDS_WRAP | UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_ARROWKEYS,166,50,11,14
+END
+
+IDD_ALARM_EDIT_MONTHLY_PAGE DIALOGEX 0, 0, 241, 90
+STYLE DS_SETFONT | DS_FIXEDSYS | DS_CONTROL | WS_CHILD | WS_VISIBLE
+FONT 9, "MS Shell Dlg", 0, 0, 0x1
+BEGIN
+    CONTROL         "",IDC_MONTHLY_LIST,"SysListView32",LVS_REPORT | LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP,10,10,90,73
+    LTEXT           "时",IDC_STATIC,120,22,12,8
+    EDITTEXT        IDC_MONTHLY_HOUR,138,20,28,14,ES_CENTER | ES_NUMBER
+    CONTROL         "",IDC_MONTHLY_HOUR_SPIN,"msctls_updown32",UDS_WRAP | UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_ARROWKEYS,166,20,11,14
+    LTEXT           "分",IDC_STATIC,120,52,12,8
+    EDITTEXT        IDC_MONTHLY_MINUTE,138,50,28,14,ES_CENTER | ES_NUMBER
+    CONTROL         "",IDC_MONTHLY_MINUTE_SPIN,"msctls_updown32",UDS_WRAP | UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_ARROWKEYS,166,50,11,14
+END
+
+IDD_TIME_SETTINGS_DIALOG DIALOGEX 0, 0, 360, 220
+STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
+EXSTYLE WS_EX_APPWINDOW
+FONT 9, "MS Shell Dlg", 0, 0, 0x1
+BEGIN
+    LTEXT           "虚拟时间 (YYYY-MM-DD HH:MM:SS):",IDC_STATIC,10,14,220,8
+    EDITTEXT        IDC_EDIT_VIRTUAL_TIME,10,30,330,14,ES_AUTOHSCROLL
+    CONTROL         "",IDC_VIRTUAL_DATE,"SysDateTimePick32",DTS_SHORTDATECENTURYFORMAT | WS_TABSTOP,10,60,160,14
+    LTEXT           "时",IDC_STATIC,46,87,12,8
+    EDITTEXT        IDC_VIRTUAL_HOUR,30,103,28,14,ES_CENTER | ES_NUMBER
+    CONTROL         "",IDC_VIRTUAL_HOUR_SPIN,"msctls_updown32",UDS_WRAP | UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_ARROWKEYS,58,103,11,14
+    LTEXT           "分",IDC_STATIC,113,87,12,8
+    EDITTEXT        IDC_VIRTUAL_MINUTE,100,103,28,14,ES_CENTER | ES_NUMBER
+    CONTROL         "",IDC_VIRTUAL_MINUTE_SPIN,"msctls_updown32",UDS_WRAP | UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_ARROWKEYS,128,103,11,14
+    LTEXT           "秒",IDC_STATIC,181,88,12,8
+    EDITTEXT        IDC_VIRTUAL_SECOND,170,103,28,14,ES_CENTER | ES_NUMBER
+    CONTROL         "",IDC_VIRTUAL_SECOND_SPIN,"msctls_updown32",UDS_WRAP | UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_ARROWKEYS,198,103,11,14
+    DEFPUSHBUTTON   "重置时间",IDC_BUTTON_RESET_TIME,10,140,80,20
+    PUSHBUTTON      "设置虚拟时间",IDC_BUTTON_SET_VIRTUAL_TIME,100,140,120,20
+    PUSHBUTTON      "关闭",IDCANCEL,280,140,60,20
+END
+
+IDD_ALARM_REMINDER_DIALOG DIALOGEX 0, 0, 340, 210
+STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+EXSTYLE WS_EX_APPWINDOW
+FONT 9, "MS Shell Dlg", 0, 0, 0x1
+BEGIN
+    LTEXT           "触发闹钟列表",IDC_STATIC_REMINDER_TITLE,10,10,240,10
+    CONTROL         "",IDC_LIST_TRIGGERED_ALARMS,"SysListView32",LVS_REPORT | LVS_SHOWSELALWAYS | LVS_ALIGNLEFT | WS_BORDER | WS_VSCROLL | WS_TABSTOP,10,26,320,124
+    LTEXT           "",IDC_STATIC_REMINDER_COUNTDOWN,10,152,140,10
+    DEFPUSHBUTTON   "确认",IDOK,58,162,56,16
+    PUSHBUTTON      "延迟",IDC_BUTTON_SNOOZE_10,126,162,56,16
+    PUSHBUTTON      "关闭",IDCANCEL,194,162,56,16
+END
+
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// Version
+//
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION 1,0,0,1
+ PRODUCTVERSION 1,0,0,1
+ FILEFLAGSMASK 0x3fL
+#ifdef _DEBUG
+ FILEFLAGS 0x1L
+#else
+ FILEFLAGS 0x0L
+#endif
+ FILEOS 0x40004L
+ FILETYPE 0x1L
+ FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "080404B0"
+        BEGIN
+            VALUE "CompanyName", "TODO: <公司名>"
+            VALUE "FileDescription", "AlarmClock"
+            VALUE "FileVersion", "1.0.0.1"
+            VALUE "InternalName", "AlarmClock.exe"
+            VALUE "LegalCopyright", "TODO:  (C) <公司名>。  保留所有权利。"
+            VALUE "OriginalFilename", "AlarmClock.exe"
+            VALUE "ProductName", "TODO: <产品名>"
+            VALUE "ProductVersion", "1.0.0.1"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x804, 1200
+    END
+END
+
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// DESIGNINFO
+//
+
+#ifdef APSTUDIO_INVOKED
+GUIDELINES DESIGNINFO
+BEGIN
+    IDD_ABOUTBOX, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 163
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 55
+    END
+
+    IDD_ALARMCLOCK_DIALOG, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 370
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 228
+    END
+
+    IDD_ALARM_EDIT_DIALOG, DIALOG
+    BEGIN
+        RIGHTMARGIN, 360
+    END
+
+    IDD_ALARM_EDIT_ONCE_PAGE, DIALOG
+    BEGIN
+        RIGHTMARGIN, 240
+    END
+
+    IDD_ALARM_EDIT_DAILY_PAGE, DIALOG
+    BEGIN
+        RIGHTMARGIN, 240
+    END
+
+    IDD_ALARM_EDIT_WEEKLY_PAGE, DIALOG
+    BEGIN
+    END
+
+    IDD_ALARM_EDIT_MONTHLY_PAGE, DIALOG
+    BEGIN
+        RIGHTMARGIN, 240
+    END
+
+    IDD_TIME_SETTINGS_DIALOG, DIALOG
+    BEGIN
+    END
+
+    IDD_ALARM_REMINDER_DIALOG, DIALOG
+    BEGIN
+    END
+END
+#endif    // APSTUDIO_INVOKED
+
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// AFX_DIALOG_LAYOUT
+//
+
+IDD_ALARMCLOCK_DIALOG AFX_DIALOG_LAYOUT
+BEGIN
+    0
+END
+
+IDD_TIME_SETTINGS_DIALOG AFX_DIALOG_LAYOUT
+BEGIN
+    0
+END
+
+IDD_ALARM_EDIT_DAILY_PAGE AFX_DIALOG_LAYOUT
+BEGIN
+    0
+END
+
+IDD_ALARM_EDIT_MONTHLY_PAGE AFX_DIALOG_LAYOUT
+BEGIN
+    0
+END
+
+IDD_ALARM_EDIT_DIALOG AFX_DIALOG_LAYOUT
+BEGIN
+    0
+END
+
+IDD_ALARM_EDIT_ONCE_PAGE AFX_DIALOG_LAYOUT
+BEGIN
+    0
+END
+
+IDD_ALARM_EDIT_WEEKLY_PAGE AFX_DIALOG_LAYOUT
+BEGIN
+    0
+END
+
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// String Table
+//
+
+STRINGTABLE
+BEGIN
+    IDS_ABOUTBOX            "关于 AlarmClock(&A)..."
+END
+
+#endif    // 中文(简体，中国) resources
+/////////////////////////////////////////////////////////////////////////////
+
+
+
+#ifndef APSTUDIO_INVOKED
+/////////////////////////////////////////////////////////////////////////////
+//
+// Generated from the TEXTINCLUDE 3 resource.
+//
+#define _AFX_NO_SPLITTER_RESOURCES
+#define _AFX_NO_OLE_RESOURCES
+#define _AFX_NO_TRACKER_RESOURCES
+#define _AFX_NO_PROPERTY_RESOURCES
+
+#if !defined(AFX_RESOURCE_DLL) || defined(AFX_TARG_CHS)
+LANGUAGE 4, 2
+#include "res\AlarmClock.rc2"  // 非 Microsoft Visual C++ 编辑的资源
+#include "l.CHS\afxres.rc"      // 标准组件
+#if !defined(_AFXDLL)
+#include "l.CHS\afxribbon.rc"   // MFC 功能区和控制条资源
+#endif
+#endif
+
+/////////////////////////////////////////////////////////////////////////////
+#endif    // not APSTUDIO_INVOKED
+

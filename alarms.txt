@@ -1,0 +1,14 @@
+ID,Name,Time,Mode,State,Comment
+3,…œ∞‡1,12:20,daily,enable,1111111111
+7,…œ∞‡2,12:21,daily,enable,2222222222
+9,≤‚ ‘2,12:22,daily,enable,
+1,∆¥≤1,2026-06-22 12:00,once,disable,1111111111
+2,11,2909-06-24 12:10,once,disable,
+4,…œ∞‡error,2026-06-22 12:25,daily,disable,
+8,≤‚ ‘1,2026-6-22 16:00,once,disable,
+10,≤‚ ‘3,Sat Sun 16:20,weekly,disable,
+11,≤‚ ‘3.5,Thu Fri 16:30,weekly,disable,
+13,cs1,2026-06-23 12:00,once,disable,
+14,cs2,2026-06-23 12:00,once,disable,
+15,cs3,2026-06-23 12:00,once,disable,
+16,cs4,2026-06-23 12:00,once,disable,
