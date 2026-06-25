@@ -1,4 +1,4 @@
-#include "pch.h"
+﻿#include "pch.h"
 #include "framework.h"
 #include "AlarmClock.h"
 #include "AlarmReminderDlg.h"
@@ -54,8 +54,12 @@ BOOL CAlarmReminderDlg::CreateModeless(CWnd* pParent)
     return Create(IDD_ALARM_REMINDER_DIALOG, pParent);
 }
 
+// 功能: 更新提醒窗口展示的数据源。
+// 主窗口负责维护待提醒队列，本窗口只显示队列并收集用户操作。
+// resetCountdown 为 true 时会重新开始自动延迟/确认倒计时。
 void CAlarmReminderDlg::SetReminderItems(const std::vector<ReminderListItem>& items, bool resetCountdown)
 {
+    // 功能: 接收主窗口传入的待提醒列表，并按需要重置自动处理倒计时。
     m_items = items;
     if (GetSafeHwnd() != nullptr)
     {
@@ -78,6 +82,7 @@ void CAlarmReminderDlg::SetReminderItems(const std::vector<ReminderListItem>& it
 
 std::vector<int> CAlarmReminderDlg::GetActionAlarmIds()
 {
+    // 功能: 获取用户勾选的闹钟 ID，供确认或延迟操作使用。
     std::vector<int> ids;
     for (int i = 0; i < m_listTriggeredAlarms.GetItemCount(); ++i)
     {
@@ -99,6 +104,7 @@ std::vector<int> CAlarmReminderDlg::GetActionAlarmIds()
 
 void CAlarmReminderDlg::ShowReminderWindow()
 {
+    // 功能: 刷新提醒内容并把提醒窗口显示到前台。
     if (GetSafeHwnd() == nullptr)
         return;
 
@@ -146,6 +152,7 @@ BOOL CAlarmReminderDlg::OnInitDialog()
 {
     CDialogEx::OnInitDialog();
 
+    // 功能: 初始化提醒列表和操作按钮。
     EnsureColumns();
     m_buttonSnooze10.SetWindowText(FormatSnoozeText());
     RefreshList();
@@ -167,6 +174,7 @@ void CAlarmReminderDlg::EnsureColumns()
 
 void CAlarmReminderDlg::RefreshList()
 {
+    // 功能: 根据待提醒项重建提醒窗口中的列表。
     m_listTriggeredAlarms.DeleteAllItems();
     for (size_t i = 0; i < m_items.size(); ++i)
     {
@@ -190,6 +198,7 @@ bool CAlarmReminderDlg::HasCheckedItems() const
 
 bool CAlarmReminderDlg::CanSnoozeCheckedItems() const
 {
+    // 功能: 只有选中项都还能延迟时，才允许点击延迟按钮。
     if (m_checkedIds.empty())
         return false;
 
@@ -206,6 +215,7 @@ bool CAlarmReminderDlg::CanSnoozeCheckedItems() const
 
 void CAlarmReminderDlg::UpdateCheckedCache()
 {
+    // 功能: 缓存当前勾选项，避免列表刷新后丢失选择。
     m_checkedIds.clear();
     for (int i = 0; i < m_listTriggeredAlarms.GetItemCount(); ++i)
     {
@@ -240,8 +250,12 @@ void CAlarmReminderDlg::UpdateActionControls()
         m_buttonSnooze10.EnableWindow(CanSnoozeCheckedItems());
 }
 
+// 功能: 更新提醒窗口的自动处理倒计时。
+// 有提醒项时确保定时器运行；没有提醒项时关闭定时器并清空显示。
+// 倒计时真正到达 0 后，由 OnTimer 通知主窗口处理。
 void CAlarmReminderDlg::UpdateCountdownDisplay()
 {
+    // 功能: 维护自动处理倒计时；无提醒时停止定时器。
     if (m_staticCountdown.GetSafeHwnd() == nullptr)
         return;
 
@@ -277,8 +291,12 @@ void CAlarmReminderDlg::OnBnClickedSnooze10()
     NotifyParentAction(REMINDER_ACTION_SNOOZE);
 }
 
+// 功能: 提醒窗口内部倒计时定时器。
+// 倒计时结束后不会直接修改闹钟，而是通知父窗口执行自动动作。
+// 这样提醒窗口保持为展示层，业务状态仍由主窗口和调度器处理。
 void CAlarmReminderDlg::OnTimer(UINT_PTR nIDEvent)
 {
+    // 功能: 倒计时结束后通知主窗口执行自动延迟/确认。
     if (m_autoActionTimerId != 0 && nIDEvent == m_autoActionTimerId)
     {
         if (m_items.empty())

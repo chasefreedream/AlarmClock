@@ -4,13 +4,11 @@
 
 #pragma once
 
-#include "include/AlarmManager.h"
-#include "include/AlarmScheduler.h"
-#include "include/ConfigManager.h"
+#include "include/AlarmService.h"
 #include "AlarmReminderDlg.h"
-#include <ctime>
-#include <deque>
 #include <vector>
+
+struct Config;
 
 // CAlarmClockDlg 对话框
 class CAlarmClockDlg : public CDialogEx
@@ -28,18 +26,16 @@ public:
 	virtual void DoDataExchange(CDataExchange* pDX);	// DDX/DDV 支持
 
 
-// 实现
+	// 实现
 protected:
 	HICON m_hIcon;
-	AlarmManager m_alarmManager;
-	AlarmScheduler m_alarmScheduler;
+	AlarmService m_alarmService;
 	UINT_PTR m_timerId = 0;
 	CString m_searchText;
 	bool m_isAlarmScanPaused = false;
 	CFont m_timeFontLarge;
 	CFont m_timeFontSmall;
 	CAlarmReminderDlg m_reminderDlg;
-	std::vector<ReminderListItem> m_pendingReminders;
 
 	// 生成的消息映射函数
 	virtual BOOL OnInitDialog();
@@ -49,7 +45,6 @@ protected:
 	afx_msg void OnTimer(UINT_PTR nIDEvent);
 	afx_msg void OnDestroy();
 	DECLARE_MESSAGE_MAP()
-public:
 public:
 	afx_msg void OnNMDblclkAlarmList(NMHDR *pNMHDR, LRESULT *pResult);
 	afx_msg void OnNMClickAlarmList(NMHDR *pNMHDR, LRESULT *pResult);
@@ -74,22 +69,22 @@ public:
 	CButton m_sortButton;
 	CButton m_reminderButton;
 	CListCtrl m_alarmList;
+
+protected:
 	bool CollectSelectedAlarmIds(std::vector<int>& ids) const;
 	bool EditAlarmById(int alarmId);
 	bool DeleteAlarmsByIds(const std::vector<int>& ids);
 	int GetAlarmDisplayNo(int alarmId) const;
 	void RefreshPendingReminderDisplayNos();
+	void SyncReminderWindowItems(bool hideWhenEmpty);
 	void EnsureReminderWindow();
 	void ShowNextPendingReminder(bool manual = false);
 	bool EnqueueTriggeredAlarm(const TriggeredAlarmInfo& info);
-	bool IsReminderPending(int alarmId) const;
 	void ProcessReminderAction(const std::vector<int>& ids, ReminderAction action);
 	void ProcessAutoReminderAction();
-	void RemovePendingReminder(int alarmId);
 	void RefreshAlarmList();
 	void UpdateTimeDisplay();
 	void ToggleAlarmState(int alarmId);
-	bool MatchesAlarmFilter(const Alarm& alarm) const;
 	bool IsAutoStartEnabled() const;
 	bool SetAutoStartEnabled(bool enable);
 	bool LoadAppConfig();

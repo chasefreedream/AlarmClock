@@ -1,4 +1,4 @@
-#include "pch.h"
+﻿#include "pch.h"
 #include "../include/AlarmManager.h"
 #include "../include/TimeManager.h"
 #include <fstream>
@@ -383,8 +383,12 @@ AlarmManager::~AlarmManager()
 {
 }
 
+// 功能: 从本地文件加载闹钟数据。
+// 文件格式是简单的二进制 count + Alarm 数组，不依赖数据库。
+// 加载失败时返回 false，由调用方决定是否创建默认数据。
 bool AlarmManager::LoadAlarms(const std::string& path)
 {
+    // 功能: 从本地二进制文件读取闹钟列表。
     std::ifstream ifs(path, std::ios::binary);
     if (!ifs)
         return false;
@@ -406,8 +410,12 @@ bool AlarmManager::LoadAlarms(const std::string& path)
     return true;
 }
 
+// 功能: 保存当前闹钟列表到本地文件。
+// 每次保存会覆盖旧文件，保证磁盘数据和内存中的 m_alarms 保持一致。
+// 当前工程把 alarms.dat 作为主要持久化文件。
 bool AlarmManager::SaveAlarms(const std::string& path) const
 {
+    // 功能: 把当前闹钟列表保存到本地二进制文件。
     std::ofstream ofs(path, std::ios::binary | std::ios::trunc);
     if (!ofs)
         return false;
@@ -428,6 +436,7 @@ bool AlarmManager::SaveAlarms(const std::string& path) const
 
 bool AlarmManager::AddAlarm(const Alarm& alarm)
 {
+    // 功能: 新增闹钟，并保证数量上限和 ID 唯一。
     if (static_cast<int>(m_alarms.size()) >= 512)
         return false;
 
@@ -474,6 +483,7 @@ void AlarmManager::Clear()
 
 int AlarmManager::GetNextId() const
 {
+    // 功能: 复用最小可用 ID，避免删除后 ID 一直增长。
     static const int MAX_ALARMS = 512;
     bool used[MAX_ALARMS + 2] = { false };
     for (const auto& alarm : m_alarms)
@@ -489,8 +499,12 @@ int AlarmManager::GetNextId() const
     return MAX_ALARMS + 1;
 }
 
+// 功能: 对闹钟列表进行显示/管理排序。
+// 排序优先使用下一次触发时间，其次使用 ID 和名称作为稳定顺序。
+// 最后再把启用闹钟排到禁用闹钟前面，方便用户查看。
 void AlarmManager::SortAlarms()
 {
+    // 功能: 按下一次触发时间排序，并把启用闹钟排在前面。
     std::time_t now = TimeManager::GetCurrentTime();
     std::stable_sort(m_alarms.begin(), m_alarms.end(), [now](const Alarm& lhs, const Alarm& rhs) {
         std::time_t lhsTime = GetComparableTriggerTime(lhs, now);
@@ -509,8 +523,12 @@ void AlarmManager::SortAlarms()
     });
 }
 
+// 功能: 搜索闹钟并返回匹配结果副本。
+// 支持名称、备注、设定时间、模式、启用状态的模糊匹配。
+// modeFilter 为 -1 时不过滤模式，否则只返回指定模式。
 std::vector<Alarm> AlarmManager::SearchAlarms(const std::string& query, int modeFilter) const
 {
+    // 功能: 按关键字和模式筛选闹钟。
     std::vector<Alarm> result;
     std::string loweredQuery = ToLowerCopy(query);
 
@@ -542,8 +560,12 @@ std::vector<Alarm> AlarmManager::SearchAlarms(const std::string& query, int mode
     return result;
 }
 
+// 功能: 导出闹钟列表到用户选择的文件。
+// 根据扩展名决定 txt 或 csv 输出方式，默认按 csv 的字段转义规则写入。
+// 主窗口会传入当前筛选后的列表，因此导出内容和界面可见内容一致。
 bool AlarmManager::ExportAlarms(const std::string& path, const std::vector<Alarm>& alarms) const
 {
+    // 功能: 导出指定闹钟列表，支持 txt/csv 格式。
     const std::string ext = GetLowerExtension(path);
     if (ext == ".txt")
     {

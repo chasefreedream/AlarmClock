@@ -7,16 +7,14 @@
 #include "AlarmClockDlg.h"
 #include "AlarmEditDlg.h"
 #include "AlarmReminderDlg.h"
-#include "include/AlarmConfig.h"
+#include "include/AutoStartManager.h"
 #include "include/ConfigManager.h"
 #include "TimeSettingsDlg.h"
 #include "include/TimeManager.h"
 #include "afxdialogex.h"
 #include <atlconv.h>
 #include <ctime>
-#include <fstream>
 #include <algorithm>
-#include <cctype>
 #include <vector>
 #include <string>
 
@@ -24,30 +22,7 @@
 #define new DEBUG_NEW
 #endif
 
-static CString FormatCurrentTimeDisplay()
-{
-    std::time_t time = TimeManager::GetCurrentTime();
-    std::tm tm;
-#ifdef _WIN32
-    localtime_s(&tm, &time);
-#else
-    localtime_r(&time, &tm);
-#endif
-    static const wchar_t* weekdays[] = { L"Sunday", L"Monday", L"Tuesday", L"Wednesday", L"Thursday", L"Friday", L"Saturday" };
-    CString weekday = weekdays[tm.tm_wday];
-    CString result;
-    result.Format(L"%04d-%02d-%02d %02d:%02d:%02d %s",
-        tm.tm_year + 1900,
-        tm.tm_mon + 1,
-        tm.tm_mday,
-        tm.tm_hour,
-        tm.tm_min,
-        tm.tm_sec,
-        weekday.GetString());
-    return result;
-}
-
-static CString FormatCurrentTimeOnly()
+static CString FormatCurrentTimeOnly()  //格式化当前时间，只显示：HH：mm：ss
 {
     std::time_t time = TimeManager::GetCurrentTime();
     std::tm tm;
@@ -61,7 +36,7 @@ static CString FormatCurrentTimeOnly()
     return result;
 }
 
-static CString FormatCurrentDateOnly()
+static CString FormatCurrentDateOnly()   //格式化当前日期和星期，只显示：YYYY年MM月DD日 星期X
 {
     std::time_t time = TimeManager::GetCurrentTime();
     std::tm tm;
@@ -88,67 +63,21 @@ static CString FormatCurrentDateOnly()
     return result;
 }
 
-static std::string ToLowerString(const CString& text)
+static std::string ToUtf8String(const CString& text)
 {
     CT2A utf8(text);
-    std::string result(utf8);
-    std::transform(result.begin(), result.end(), result.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    return result;
+    return std::string(utf8);
 }
 
-static CString FormatTimeCString(std::time_t time)
+static CString ToDisplayCString(const std::string& text)
 {
-    std::tm tm;
-#ifdef _WIN32
-    localtime_s(&tm, &time);
-#else
-    localtime_r(&time, &tm);
-#endif
-    CString result;
-    result.Format(L"%04d-%02d-%02d %02d:%02d:%02d",
-        tm.tm_year + 1900,
-        tm.tm_mon + 1,
-        tm.tm_mday,
-        tm.tm_hour,
-        tm.tm_min,
-        tm.tm_sec);
-    return result;
+    return CString(CA2W(text.c_str()));
 }
 
-static bool IsOnceAlarmExpired(const Alarm& alarm)
+static const std::wstring& GetAutoStartAppName()
 {
-    if (alarm.Mode != ALARM_ONCE)
-        return false;
-
-    int year, month, day, hour, minute;
-    if (sscanf_s(alarm.SetTime, "%d-%d-%d %d:%d", &year, &month, &day, &hour, &minute) != 5)
-        return false;
-
-    std::tm tm = {};
-    tm.tm_year = year - 1900;
-    tm.tm_mon = month - 1;
-    tm.tm_mday = day;
-    tm.tm_hour = hour;
-    tm.tm_min = minute;
-    tm.tm_sec = 0;
-    std::time_t target = std::mktime(&tm);
-    if (target == -1)
-        return false;
-
-    return target <= TimeManager::GetCurrentTime();
-}
-
-static CString FormatNextTriggerCString(std::int64_t timeValue)
-{
-    if (timeValue <= 0)
-        return L"-";
-
-    return FormatTimeCString(static_cast<std::time_t>(timeValue));
-}
-
-static std::string GetConfigPath()
-{
-    return "config.dat";
+    static const std::wstring appName = L"AlarmClock";
+    return appName;
 }
 
 class CAboutDlg : public CDialogEx
@@ -177,9 +106,8 @@ void CAboutDlg::DoDataExchange(CDataExchange* pDX)
 BEGIN_MESSAGE_MAP(CAboutDlg, CDialogEx)
 END_MESSAGE_MAP()
 
-CAlarmClockDlg::CAlarmClockDlg(CWnd* pParent /*=nullptr*/)
+CAlarmClockDlg::CAlarmClockDlg(CWnd* pParent /*=nullptr*/)  //主窗口构造函数
     : CDialogEx(IDD_ALARMCLOCK_DIALOG, pParent)
-    , m_alarmScheduler(m_alarmManager)
 {
     m_hIcon = AfxGetApp()->LoadIcon(IDR_MAINFRAME);
 }
@@ -187,22 +115,22 @@ CAlarmClockDlg::CAlarmClockDlg(CWnd* pParent /*=nullptr*/)
 void CAlarmClockDlg::DoDataExchange(CDataExchange* pDX)
 {
     CDialogEx::DoDataExchange(pDX);
-    DDX_Control(pDX, IDC_STATIC_TIME_DISPLAY, m_timeDisplay);
-    DDX_Control(pDX, IDC_STATIC_DATE_DISPLAY, m_dateDisplay);
-    DDX_Control(pDX, IDC_EDIT_SEARCH, m_searchEdit);
-    DDX_Control(pDX, IDC_BUTTON_SEARCH, m_searchButton);
-    DDX_Control(pDX, IDC_BUTTON_EXPORT, m_exportButton);
-    DDX_Control(pDX, IDC_CHECK_AUTOSTART, m_checkAutoStart);
-    DDX_Control(pDX, IDC_BUTTON_SORT, m_sortButton);
-    DDX_Control(pDX, IDC_BUTTON_REMINDER, m_reminderButton);
-    DDX_Control(pDX, IDC_ALARM_LIST, m_alarmList);
+    DDX_Control(pDX, IDC_STATIC_TIME_DISPLAY, m_timeDisplay);  //时间显示
+    DDX_Control(pDX, IDC_STATIC_DATE_DISPLAY, m_dateDisplay);  //日期显示
+    DDX_Control(pDX, IDC_EDIT_SEARCH, m_searchEdit);           //搜索输入框
+    DDX_Control(pDX, IDC_BUTTON_SEARCH, m_searchButton);       //搜索按钮
+    DDX_Control(pDX, IDC_BUTTON_EXPORT, m_exportButton);       //导出按钮
+    DDX_Control(pDX, IDC_CHECK_AUTOSTART, m_checkAutoStart);   //开机自启复选框
+    DDX_Control(pDX, IDC_BUTTON_SORT, m_sortButton);           //排序按钮
+    DDX_Control(pDX, IDC_BUTTON_REMINDER, m_reminderButton);   //提醒按钮
+    DDX_Control(pDX, IDC_ALARM_LIST, m_alarmList);             //闹钟列表
 }
 
 BEGIN_MESSAGE_MAP(CAlarmClockDlg, CDialogEx)
     ON_WM_SYSCOMMAND()
     ON_WM_PAINT()
     ON_WM_QUERYDRAGICON()
-    ON_WM_TIMER()
+    ON_WM_TIMER()       //定时器，每秒刷新时间显示和扫描闹钟
     ON_WM_DESTROY()
     ON_BN_CLICKED(IDC_BUTTON_ADD, &CAlarmClockDlg::OnBnClickedButtonAdd)
     ON_BN_CLICKED(IDC_BUTTON_REMINDER, &CAlarmClockDlg::OnBnClickedButtonReminder)
@@ -221,9 +149,12 @@ BEGIN_MESSAGE_MAP(CAlarmClockDlg, CDialogEx)
     ON_MESSAGE(WM_REMINDER_ACTION, &CAlarmClockDlg::OnReminderAction)
 END_MESSAGE_MAP()
 
+// 功能: 主窗口初始化入口。
+// 负责搭建列表控件、加载闹钟和配置、初始化调度器与提醒窗口。
+// 这里完成后，程序会进入每秒一次的时间刷新和闹钟扫描流程。
 BOOL CAlarmClockDlg::OnInitDialog()
 {
-    CDialogEx::OnInitDialog();
+    CDialogEx::OnInitDialog();  //先让父类 CDialogEx 完成默认的对话框初始化
 
     ASSERT((IDM_ABOUTBOX & 0xFFF0) == IDM_ABOUTBOX);
     ASSERT(IDM_ABOUTBOX < 0xF000);
@@ -245,6 +176,7 @@ BOOL CAlarmClockDlg::OnInitDialog()
     SetIcon(m_hIcon, TRUE);
     SetIcon(m_hIcon, FALSE);
 
+    // 功能：初始化主界面的闹钟列表列结构
     m_alarmList.ModifyStyle(0, LVS_REPORT);
     m_alarmList.SetExtendedStyle(LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES);
     m_alarmList.InsertColumn(0, L"\u5e8f\u53f7", LVCFMT_LEFT, 55);
@@ -266,32 +198,22 @@ BOOL CAlarmClockDlg::OnInitDialog()
         m_timeFontLarge.CreateFontIndirect(&lf);
         lf.lfHeight = -MulDiv(10, dpi, 72);
         m_timeFontSmall.CreateFontIndirect(&lf);
-    m_timeDisplay.SetFont(&m_timeFontLarge);
-    m_dateDisplay.SetFont(&m_timeFontSmall);
+        m_timeDisplay.SetFont(&m_timeFontLarge);
+        m_dateDisplay.SetFont(&m_timeFontSmall);
     }
 
         m_sortButton.SetWindowText(L"\u6392\u5e8f");
 
-    {
-        std::string alarmFile = "alarms.dat";
-        if (!m_alarmManager.LoadAlarms(alarmFile))
-        {
-            Alarm defaultAlarm;
-            defaultAlarm.ID = m_alarmManager.GetNextId();
-            strcpy_s(defaultAlarm.Name, "Daily Test");
-            defaultAlarm.Mode = ALARM_DAILY;
-            strcpy_s(defaultAlarm.SetTime, "08:00");
-            defaultAlarm.State = ALARM_ENABLE;
-            m_alarmManager.AddAlarm(defaultAlarm);
-            m_alarmManager.SaveAlarms(alarmFile);
-        }
-    }
+    // 功能：加载本地闹钟数据，首次运行时创建一个默认闹钟
+    m_alarmService.LoadAlarmsOrCreateDefault();
 
+    // 功能：恢复配置并计算所有闹钟的下一次触发时间
     LoadAppConfig();
-    m_alarmScheduler.RecalculateAll();
+    m_alarmService.RecalculateAll();
 
-    EnsureReminderWindow();
-    RefreshAlarmList();
+    // 功能：准备提醒窗口并启动每秒刷新/扫描定时器
+    EnsureReminderWindow();  //创建提醒窗口，默认隐藏
+    RefreshAlarmList();      
     UpdateTimeDisplay();
     m_checkAutoStart.SetCheck(IsAutoStartEnabled() ? BST_CHECKED : BST_UNCHECKED);
     m_timerId = SetTimer(1, 1000, nullptr);
@@ -299,7 +221,7 @@ BOOL CAlarmClockDlg::OnInitDialog()
 }
 
 void CAlarmClockDlg::OnSysCommand(UINT nID, LPARAM lParam)
-{
+{    //处理系统菜单命令，主要是响应“关于”菜单
     if ((nID & 0xFFF0) == IDM_ABOUTBOX)
     {
         CAboutDlg dlgAbout;
@@ -312,7 +234,7 @@ void CAlarmClockDlg::OnSysCommand(UINT nID, LPARAM lParam)
 }
 
 void CAlarmClockDlg::OnPaint()
-{
+{   //窗口绘制函数，处理最小化时的图标显示，其他情况交给父类处理
     if (IsIconic())
     {
         CPaintDC dc(this);
@@ -335,26 +257,31 @@ void CAlarmClockDlg::OnPaint()
 }
 
 HCURSOR CAlarmClockDlg::OnQueryDragIcon()
-{
+{   // 当用户拖动最小化窗口时系统调用此函数取得光标
     return static_cast<HCURSOR>(m_hIcon);
 }
 
+// 功能: 主窗口定时器回调。
+// 每秒刷新时间显示，并调用 AlarmScheduler 扫描已到点闹钟。
+// 扫描到的新提醒会进入待提醒队列，再由提醒窗口统一展示。
 void CAlarmClockDlg::OnTimer(UINT_PTR nIDEvent)
 {
-    if (nIDEvent == m_timerId)
+    if (nIDEvent == m_timerId) //确保是我们设置的定时器触发
     {
+        // 功能：每秒刷新显示时间，并扫描是否有闹钟到点
         UpdateTimeDisplay();
         if (m_isAlarmScanPaused)
-        {
+        {   //功能：如果扫描被暂停，直接返回，不扫描闹钟，只刷新时间显示
             CDialogEx::OnTimer(nIDEvent);
             return;
         }
-        if (m_alarmScheduler.Scan())
+        if (m_alarmService.ScanAlarms())
         {
-            const auto triggered = m_alarmScheduler.GetTriggeredAlarms();
+            // 功能：把调度器检测到的触发闹钟加入待提醒队列
+            const auto triggered = m_alarmService.GetTriggeredAlarms();
             bool added = false;
             for (const auto& info : triggered)
-            {
+            {  //功能：把触发的闹钟加入待提醒队列，如果已经存在则不重复加入
                 added = EnqueueTriggeredAlarm(info) || added;
             }
             if (added)
@@ -369,6 +296,7 @@ void CAlarmClockDlg::OnTimer(UINT_PTR nIDEvent)
 
 void CAlarmClockDlg::OnDestroy()
 {
+    // 功能：窗口关闭时释放资源并保存当前闹钟/配置
     if (m_timerId != 0)
         KillTimer(m_timerId);
 
@@ -380,57 +308,40 @@ void CAlarmClockDlg::OnDestroy()
     if (m_reminderDlg.GetSafeHwnd() != nullptr)
         m_reminderDlg.DestroyWindow();
 
-    m_alarmManager.SaveAlarms("alarms.dat");
+    m_alarmService.SaveAlarms();
     SaveAppConfig();
     CDialogEx::OnDestroy();
 }
 
-void CAlarmClockDlg::RefreshAlarmList()
+// 功能: 刷新主界面的闹钟列表。
+// 该函数只负责把 AlarmManager 中的数据映射到界面，不直接修改闹钟业务状态。
+// 搜索、排序、增删改之后都会调用它来同步显示。
+void CAlarmClockDlg::RefreshAlarmList()  //刷新主界面闹钟列表
 {
+    // 功能：根据当前搜索条件重建主界面闹钟列表
     m_alarmList.DeleteAllItems();
-    const auto& alarms = m_alarmManager.GetAlarms();
-    std::vector<const Alarm*> displayAlarms;
-    displayAlarms.reserve(alarms.size());
-    for (const auto& a : alarms)
-    {
-        if (!MatchesAlarmFilter(a))
-            continue;
-        displayAlarms.push_back(&a);
-    }
+    std::vector<AlarmListItemView> displayItems = m_alarmService.BuildAlarmListItems(ToUtf8String(m_searchText));
 
     int idx = 0;
-    for (const Alarm* alarm : displayAlarms)
+    for (const auto& itemView : displayItems)
     {
-        const Alarm& a = *alarm;
         CString seqStr;
-        seqStr.Format(L"%d", idx + 1);
+        seqStr.Format(L"%d", itemView.DisplayNo);
         int item = m_alarmList.InsertItem(idx, seqStr);
-        m_alarmList.SetItemText(item, 1, CString(CA2W(a.Name)));
-        m_alarmList.SetItemText(item, 2, CString(CA2W(a.SetTime)));
-        CString nextText = (a.State == ALARM_ENABLE && a.NextTriggerTime > 0)
-            ? FormatNextTriggerCString(a.NextTriggerTime)
-            : L"-";
-        m_alarmList.SetItemText(item, 3, nextText);
-        CString modeStr;
-        switch (a.Mode)
-        {
-        case ALARM_ONCE: modeStr = L"Once"; break;
-        case ALARM_DAILY: modeStr = L"Daily"; break;
-        case ALARM_WEEKLY: modeStr = L"Weekly"; break;
-        case ALARM_MONTHLY: modeStr = L"Monthly"; break;
-        default: modeStr = L""; break;
-        }
-        m_alarmList.SetItemText(item, 4, modeStr);
-        m_alarmList.SetItemText(item, 5, (a.State == ALARM_ENABLE) ? L"Enable" : L"Disable");
-		m_alarmList.SetItemData(item, a.ID);
+        m_alarmList.SetItemText(item, 1, ToDisplayCString(itemView.Name));
+        m_alarmList.SetItemText(item, 2, ToDisplayCString(itemView.SetTime));
+        m_alarmList.SetItemText(item, 3, ToDisplayCString(itemView.NextTriggerText));
+        m_alarmList.SetItemText(item, 4, ToDisplayCString(itemView.ModeText));
+        m_alarmList.SetItemText(item, 5, ToDisplayCString(itemView.StateText));
+		m_alarmList.SetItemData(item, itemView.AlarmId);  //把这一行和闹钟ID绑定
         ++idx;
     }
 
-    RefreshPendingReminderDisplayNos();
+    RefreshPendingReminderDisplayNos(); //刷新待提醒项的显示序号，确保提醒窗口显示的序号与主界面一致
 }
 
 bool CAlarmClockDlg::CollectSelectedAlarmIds(std::vector<int>& ids) const
-{
+{  // 功能：收集主界面列表中被选中的闹钟ID，返回是否有选中项
     ids.clear();
     POSITION pos = m_alarmList.GetFirstSelectedItemPosition();
     while (pos != nullptr)
@@ -448,9 +359,10 @@ bool CAlarmClockDlg::CollectSelectedAlarmIds(std::vector<int>& ids) const
     return !ids.empty();
 }
 
-bool CAlarmClockDlg::EditAlarmById(int alarmId)
+bool CAlarmClockDlg::EditAlarmById(int alarmId) //根据闹钟ID打开编辑窗口
 {
-    Alarm* alarm = m_alarmManager.GetAlarm(alarmId);
+    // 功能：打开编辑窗口，保存修改后重新计算触发时间
+    Alarm* alarm = m_alarmService.GetAlarm(alarmId);
     if (alarm == nullptr)
         return false;
 
@@ -458,14 +370,13 @@ bool CAlarmClockDlg::EditAlarmById(int alarmId)
     if (dlg.DoModal() != IDOK)
         return false;
 
-    m_alarmManager.SaveAlarms("alarms.dat");
-    m_alarmScheduler.RecalculateAll();
+    m_alarmService.SaveEditedAlarmAndRefresh();
     RefreshAlarmList();
     return true;
 }
 
 int CAlarmClockDlg::GetAlarmDisplayNo(int alarmId) const
-{
+{  // 功能：根据闹钟ID获取显示序号
     for (int i = 0; i < m_alarmList.GetItemCount(); ++i)
     {
         if (static_cast<int>(m_alarmList.GetItemData(i)) == alarmId)
@@ -475,20 +386,27 @@ int CAlarmClockDlg::GetAlarmDisplayNo(int alarmId) const
 }
 
 void CAlarmClockDlg::RefreshPendingReminderDisplayNos()
-{
+{  // 功能：刷新待提醒项的显示序号
     bool changed = false;
-    for (auto& reminder : m_pendingReminders)
+    for (const auto& reminder : m_alarmService.GetPendingReminders())
     {
         int displayNo = GetAlarmDisplayNo(reminder.AlarmId);
-        if (displayNo != reminder.DisplayNo)
-        {
-            reminder.DisplayNo = displayNo;
+        if (m_alarmService.UpdateReminderDisplayNo(reminder.AlarmId, displayNo))
             changed = true;
-        }
     }
 
     if (changed && m_reminderDlg.GetSafeHwnd() != nullptr)
-        m_reminderDlg.SetReminderItems(m_pendingReminders, false);
+        m_reminderDlg.SetReminderItems(m_alarmService.GetPendingReminders(), false);
+}
+
+void CAlarmClockDlg::SyncReminderWindowItems(bool hideWhenEmpty)
+{
+    if (m_reminderDlg.GetSafeHwnd() == nullptr)
+        return;
+
+    m_reminderDlg.SetReminderItems(m_alarmService.GetPendingReminders(), false);
+    if (hideWhenEmpty && !m_alarmService.HasPendingReminders())
+        m_reminderDlg.HideReminderWindow();
 }
 
 bool CAlarmClockDlg::DeleteAlarmsByIds(const std::vector<int>& ids)
@@ -502,19 +420,18 @@ bool CAlarmClockDlg::DeleteAlarmsByIds(const std::vector<int>& ids)
     if (res != IDYES)
         return false;
 
-    for (int alarmId : ids)
-    {
-        m_alarmManager.RemoveAlarm(alarmId);
-        RemovePendingReminder(alarmId);
-    }
+    const AlarmOperationResult result = m_alarmService.DeleteAlarmsAndRefresh(ids);
+    if (!result.Success)
+        return false;
 
-    m_alarmManager.SaveAlarms("alarms.dat");
-    m_alarmScheduler.RecalculateAll();
+    if (result.PendingRemindersChanged)
+        SyncReminderWindowItems(true);
+
     RefreshAlarmList();
     return true;
 }
 
-void CAlarmClockDlg::UpdateTimeDisplay()
+void CAlarmClockDlg::UpdateTimeDisplay() //更新时间和日期显示
 {
     m_timeDisplay.SetWindowText(FormatCurrentTimeOnly());
     m_dateDisplay.SetWindowText(FormatCurrentDateOnly());
@@ -522,6 +439,7 @@ void CAlarmClockDlg::UpdateTimeDisplay()
 
 void CAlarmClockDlg::EnsureReminderWindow()
 {
+    // 功能：创建可复用的无模式提醒窗口
     if (m_reminderDlg.GetSafeHwnd() == nullptr)
     {
         if (!m_reminderDlg.CreateModeless(this))
@@ -533,35 +451,19 @@ void CAlarmClockDlg::EnsureReminderWindow()
     }
 }
 
-bool CAlarmClockDlg::IsReminderPending(int alarmId) const
-{
-    return std::any_of(m_pendingReminders.begin(), m_pendingReminders.end(), [alarmId](const ReminderListItem& info) {
-        return info.AlarmId == alarmId;
-    });
-}
-
 bool CAlarmClockDlg::EnqueueTriggeredAlarm(const TriggeredAlarmInfo& info)
-{
-    if (!IsReminderPending(info.AlarmId))
-    {
-        Alarm* alarm = m_alarmManager.GetAlarm(info.AlarmId);
-        if (alarm == nullptr)
-            return false;
-
-        ReminderListItem item;
-        item.AlarmId = info.AlarmId;
-        item.DisplayNo = GetAlarmDisplayNo(info.AlarmId);
-        item.TriggerTime = info.TriggerTime;
-        item.AlarmData = *alarm;
-        m_pendingReminders.push_back(item);
-        return true;
-    }
-    return false;
+{   //把检测到的触发的闹钟加入待提醒队列
+    // 功能：避免重复加入同一个闹钟的提醒项
+    return m_alarmService.EnqueueTriggeredAlarm(info, GetAlarmDisplayNo(info.AlarmId));
 }
 
-void CAlarmClockDlg::ShowNextPendingReminder(bool manual)
+// 功能: 显示或更新提醒窗口。
+// 自动触发时会按提醒规则重置倒计时；手动打开时保留当前倒计时状态。
+// 如果没有待提醒项，则隐藏提醒窗口。
+void CAlarmClockDlg::ShowNextPendingReminder(bool manual) //显示或更新提醒窗口，manual表示是否是手动打开
 {
-    if (m_pendingReminders.empty())
+    // 功能：显示当前待处理提醒，手动打开时不重置倒计时
+    if (!m_alarmService.HasPendingReminders())
     {
         if (m_reminderDlg.IsReminderVisible())
             m_reminderDlg.HideReminderWindow();
@@ -572,175 +474,81 @@ void CAlarmClockDlg::ShowNextPendingReminder(bool manual)
     if (m_reminderDlg.GetSafeHwnd() == nullptr)
         return;
 
-    m_reminderDlg.SetReminderItems(m_pendingReminders, !manual);
+    m_reminderDlg.SetReminderItems(m_alarmService.GetPendingReminders(), !manual);
     if (manual || !m_reminderDlg.IsReminderVisible())
         m_reminderDlg.ShowReminderWindow();
 }
 
+// 功能: 处理用户在提醒窗口中选择的确认或延迟操作。
+// 它会把操作转发给调度器更新闹钟状态，然后从待提醒队列移除已处理项。
+// 操作完成后立即保存 alarms.dat，并刷新主列表和提醒窗口。
 void CAlarmClockDlg::ProcessReminderAction(const std::vector<int>& ids, ReminderAction action)
 {
-    if (ids.empty() || m_pendingReminders.empty())
+    // 功能：处理用户确认或延迟选中的提醒
+    if (ids.empty() || !m_alarmService.HasPendingReminders())
         return;
 
-    for (int alarmId : ids)
-    {
-        auto it = std::find_if(m_pendingReminders.begin(), m_pendingReminders.end(), [alarmId](const ReminderListItem& info) {
-            return info.AlarmId == alarmId;
-        });
-        if (it == m_pendingReminders.end())
-            continue;
+    const AlarmOperationResult result = m_alarmService.ProcessReminderAction(ids, action);
+    if (!result.Success)
+        return;
 
-        if (action == REMINDER_ACTION_SNOOZE)
-        {
-            if (it->AlarmData.SnoozeCount >= 2)
-                m_alarmScheduler.ConfirmAlarm(it->AlarmId);
-            else
-                m_alarmScheduler.SnoozeAlarm(it->AlarmId, AlarmConfig::kSnoozeSeconds, it->TriggerTime);
-        }
-        else
-            m_alarmScheduler.ConfirmAlarm(it->AlarmId);
-
-        m_pendingReminders.erase(it);
-    }
-
-    m_alarmManager.SaveAlarms("alarms.dat");
     RefreshAlarmList();
-    m_reminderDlg.SetReminderItems(m_pendingReminders, false);
-    if (m_pendingReminders.empty())
-        m_reminderDlg.HideReminderWindow();
-    else if (m_reminderDlg.IsReminderVisible())
+    SyncReminderWindowItems(true);
+    if (m_alarmService.HasPendingReminders() && m_reminderDlg.IsReminderVisible())
         m_reminderDlg.ShowReminderWindow();
 }
 
+// 功能: 处理提醒窗口倒计时结束后的自动动作。
+// 前两次自动进入延迟，达到延迟次数上限后自动确认。
+// 这是提醒窗口无人操作时保持调度继续前进的兜底流程。
 void CAlarmClockDlg::ProcessAutoReminderAction()
 {
-    if (m_pendingReminders.empty())
+    // 功能：提醒倒计时结束后自动延迟，最后一次自动确认
+    if (!m_alarmService.HasPendingReminders())
         return;
 
-    const auto reminders = m_pendingReminders;
-    for (const auto& item : reminders)
-    {
-        if (item.AlarmData.SnoozeCount >= 2)
-            m_alarmScheduler.ConfirmAlarm(item.AlarmId);
-        else
-            m_alarmScheduler.SnoozeAlarm(item.AlarmId, AlarmConfig::kSnoozeSeconds, item.TriggerTime);
-    }
+    const AlarmOperationResult result = m_alarmService.ProcessAutoReminderAction();
+    if (!result.Success)
+        return;
 
-    m_pendingReminders.clear();
-    m_alarmManager.SaveAlarms("alarms.dat");
     RefreshAlarmList();
-    m_reminderDlg.SetReminderItems(m_pendingReminders, false);
+    SyncReminderWindowItems(false);
     m_reminderDlg.HideReminderWindow();
-}
-
-void CAlarmClockDlg::RemovePendingReminder(int alarmId)
-{
-    auto oldSize = m_pendingReminders.size();
-        m_pendingReminders.erase(std::remove_if(m_pendingReminders.begin(), m_pendingReminders.end(),
-            [alarmId](const ReminderListItem& info) {
-                return info.AlarmId == alarmId;
-            }), m_pendingReminders.end());
-
-    if (m_pendingReminders.size() != oldSize)
-    {
-        m_reminderDlg.SetReminderItems(m_pendingReminders, false);
-        if (m_pendingReminders.empty())
-            m_reminderDlg.HideReminderWindow();
-    }
 }
 
 void CAlarmClockDlg::ToggleAlarmState(int alarmId)
 {
-    Alarm* alarm = m_alarmManager.GetAlarm(alarmId);
-    if (alarm == nullptr)
+    const AlarmOperationResult result = m_alarmService.ToggleAlarmStateAndRefresh(alarmId);
+    if (!result.Message.empty())
+    {
+        AfxMessageBox(ToDisplayCString(result.Message), MB_OK | MB_ICONWARNING);
+        return;
+    }
+
+    if (!result.Success)
         return;
 
-    if (alarm->State == ALARM_DISABLE)
-    {
-        if (IsOnceAlarmExpired(*alarm))
-        {
-            AfxMessageBox(L"This once alarm has already passed. Please edit its time to a future time first.", MB_OK | MB_ICONWARNING);
-            return;
-        }
-        alarm->State = ALARM_ENABLE;
-    }
-    else
-    {
-        alarm->State = ALARM_DISABLE;
-        RemovePendingReminder(alarmId);
-    }
+    if (result.PendingRemindersChanged)
+        SyncReminderWindowItems(true);
 
-    m_alarmScheduler.RecalculateAlarm(alarmId);
-    m_alarmManager.SaveAlarms("alarms.dat");
     RefreshAlarmList();
 }
 
-bool CAlarmClockDlg::MatchesAlarmFilter(const Alarm& alarm) const
-{
-    if (m_searchText.IsEmpty())
-        return true;
-
-    std::string query = ToLowerString(m_searchText);
-    CString nameW(alarm.Name);
-    CString setTimeW(alarm.SetTime);
-    CString commentW(alarm.Comment);
-    std::string name = ToLowerString(nameW);
-    std::string setTime = ToLowerString(setTimeW);
-    std::string comment = ToLowerString(commentW);
-    std::string modeStr;
-    switch (alarm.Mode)
-    {
-    case ALARM_ONCE: modeStr = "once"; break;
-    case ALARM_DAILY: modeStr = "daily"; break;
-    case ALARM_WEEKLY: modeStr = "weekly"; break;
-    case ALARM_MONTHLY: modeStr = "monthly"; break;
-    default: modeStr = ""; break;
-    }
-
-    return (name.find(query) != std::string::npos)
-        || (setTime.find(query) != std::string::npos)
-        || (comment.find(query) != std::string::npos)
-        || (modeStr.find(query) != std::string::npos);
-}
-
 bool CAlarmClockDlg::IsAutoStartEnabled() const
-{
-    HKEY hKey = nullptr;
-    LONG result = RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", 0, KEY_READ, &hKey);
-    if (result != ERROR_SUCCESS)
-        return false;
-    WCHAR value[512];
-    DWORD valueSize = sizeof(value);
-    result = RegQueryValueExW(hKey, L"AlarmClock", nullptr, nullptr, reinterpret_cast<LPBYTE>(value), &valueSize);
-    RegCloseKey(hKey);
-    return (result == ERROR_SUCCESS);
+{  // 功能：判断是否开机自动启动
+    return AutoStartManager::IsEnabled(GetAutoStartAppName());
 }
 
 bool CAlarmClockDlg::SetAutoStartEnabled(bool enable)
 {
-    HKEY hKey = nullptr;
-    LONG result = RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", 0, nullptr, 0, KEY_WRITE, nullptr, &hKey, nullptr);
-    if (result != ERROR_SUCCESS)
-        return false;
-
-    if (enable)
-    {
-        WCHAR path[MAX_PATH];
-        GetModuleFileNameW(nullptr, path, MAX_PATH);
-        result = RegSetValueExW(hKey, L"AlarmClock", 0, REG_SZ, reinterpret_cast<const BYTE*>(path), (DWORD)((wcslen(path) + 1) * sizeof(WCHAR)));
-    }
-    else
-    {
-        result = RegDeleteValueW(hKey, L"AlarmClock");
-    }
-    RegCloseKey(hKey);
-    return (result == ERROR_SUCCESS);
+    return AutoStartManager::SetEnabled(GetAutoStartAppName(), enable);
 }
 
 bool CAlarmClockDlg::LoadAppConfig()
 {
+    // 功能：从本地配置恢复虚拟时间偏移和开机启动状态
     Config config;
-    if (!ConfigManager::LoadConfig(GetConfigPath(), config))
+    if (!ConfigManager::LoadConfig(config))
     {
         m_checkAutoStart.SetCheck(IsAutoStartEnabled() ? BST_CHECKED : BST_UNCHECKED);
         return false;
@@ -751,8 +559,8 @@ bool CAlarmClockDlg::LoadAppConfig()
 }
 
 void CAlarmClockDlg::ApplyAppConfig(const Config& config)
-{
-    TimeManager::SetOffsetSeconds(config.OffsetSecond);
+{   // 功能：应用配置到程序状态
+    ConfigManager::ApplyTimeConfig(config);
 
     if (SetAutoStartEnabled(config.AutoStart != 0))
         m_checkAutoStart.SetCheck(config.AutoStart != 0 ? BST_CHECKED : BST_UNCHECKED);
@@ -762,14 +570,17 @@ void CAlarmClockDlg::ApplyAppConfig(const Config& config)
 
 bool CAlarmClockDlg::SaveAppConfig() const
 {
-    Config config;
-    config.OffsetSecond = TimeManager::GetOffsetSeconds();
-    config.AutoStart = (m_checkAutoStart.GetCheck() == BST_CHECKED) ? 1 : 0;
-    return ConfigManager::SaveConfig(GetConfigPath(), config);
+    // 功能：保存虚拟时间偏移和开机启动设置
+    Config config = ConfigManager::BuildConfig((m_checkAutoStart.GetCheck() == BST_CHECKED) ? 1 : 0);
+    return ConfigManager::SaveConfig(config);
 }
 
+// 功能: 打开虚拟时间设置窗口。
+// 虚拟时间变化后会清空当前待提醒项，并重新计算全部闹钟的未来触发点。
+// 这样可以避免调整时间时补响已经跨过去的历史闹钟。
 void CAlarmClockDlg::OnTimeDisplayClicked()
 {
+    // 功能：打开虚拟时间设置，变更后清空提醒并重新计算闹钟
     CTimeSettingsDlg dlg(this);
     m_isAlarmScanPaused = true;
     dlg.DoModal();
@@ -777,17 +588,15 @@ void CAlarmClockDlg::OnTimeDisplayClicked()
     UpdateTimeDisplay();
     if (dlg.WasTimeChanged())
     {
-        m_pendingReminders.clear();
-        m_reminderDlg.SetReminderItems(m_pendingReminders, false);
-        m_reminderDlg.HideReminderWindow();
-        m_alarmScheduler.RecalculateAll();
+        m_alarmService.ClearPendingRemindersAndRecalculate();
+        SyncReminderWindowItems(true);
         RefreshAlarmList();
         SaveAppConfig();
     }
 }
 
 LRESULT CAlarmClockDlg::OnReminderAction(WPARAM wParam, LPARAM lParam)
-{
+{  // 功能：处理提醒动作
     ReminderAction action = static_cast<ReminderAction>(wParam);
     (void)lParam;
     if (action == REMINDER_ACTION_AUTO)
@@ -798,8 +607,8 @@ LRESULT CAlarmClockDlg::OnReminderAction(WPARAM wParam, LPARAM lParam)
 }
 
 void CAlarmClockDlg::OnBnClickedButtonReminder()
-{
-    if (m_pendingReminders.empty())
+{  //提醒按钮点击事件
+    if (!m_alarmService.HasPendingReminders())
     {
         AfxMessageBox(L"No pending reminders.", MB_OK | MB_ICONINFORMATION);
         return;
@@ -817,6 +626,7 @@ void CAlarmClockDlg::OnBnClickedButtonSearch()
 
 void CAlarmClockDlg::OnBnClickedButtonExport()
 {
+    // 功能：导出当前列表中可见的闹钟数据
     CString filter = L"Text File(*.txt)|*.txt|CSV File(*.csv)|*.csv|All Files(*.*)|*.*||";
     CFileDialog dlg(FALSE, L"txt", L"alarms.txt", OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT, filter, this);
     dlg.m_ofn.nFilterIndex = 1;
@@ -825,15 +635,9 @@ void CAlarmClockDlg::OnBnClickedButtonExport()
 
     CString path = dlg.GetPathName();
     CT2A pathA(path);
-    std::vector<Alarm> exportAlarms;
-    for (const auto& alarm : m_alarmManager.GetAlarms())
-    {
-        if (!MatchesAlarmFilter(alarm))
-            continue;
-        exportAlarms.push_back(alarm);
-    }
+    std::vector<Alarm> exportAlarms = m_alarmService.GetFilteredAlarms(ToUtf8String(m_searchText));
 
-    if (!m_alarmManager.ExportAlarms(pathA.m_psz, exportAlarms))
+    if (!m_alarmService.ExportAlarms(pathA.m_psz, exportAlarms))
     {
         AfxMessageBox(L"Export failed.", MB_OK | MB_ICONERROR);
         return;
@@ -844,8 +648,7 @@ void CAlarmClockDlg::OnBnClickedButtonExport()
 
 void CAlarmClockDlg::OnBnClickedButtonSort()
 {
-    m_alarmManager.SortAlarms();
-    m_alarmManager.SaveAlarms("alarms.dat");
+    m_alarmService.SortAlarmsAndSave();
     RefreshAlarmList();
 }
 
@@ -864,15 +667,14 @@ void CAlarmClockDlg::OnBnClickedCheckAutostart()
 
 void CAlarmClockDlg::OnBnClickedButtonAdd()
 {
+    // 功能：新增闹钟并刷新列表
     Alarm alarm;
-    alarm.ID = m_alarmManager.GetNextId();
+    alarm.ID = m_alarmService.GetNextAlarmId();
     alarm.State = ALARM_ENABLE;
     CAlarmEditDlg dlg(alarm, false, this);
     if (dlg.DoModal() == IDOK)
     {
-        m_alarmManager.AddAlarm(alarm);
-        m_alarmManager.SaveAlarms("alarms.dat");
-        m_alarmScheduler.RecalculateAll();
+        m_alarmService.AddAlarmAndRefresh(alarm);
         RefreshAlarmList();
     }
 }
@@ -974,3 +776,5 @@ void CAlarmClockDlg::OnContextMenuDelete()
         return;
     DeleteAlarmsByIds(selectedIds);
 }
+
+

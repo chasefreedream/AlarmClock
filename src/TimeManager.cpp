@@ -1,4 +1,4 @@
-#include "pch.h"
+﻿#include "pch.h"
 #include "../include/TimeManager.h"
 #include <atomic>
 #include <chrono>
@@ -12,6 +12,7 @@ static std::atomic<long long> g_testStartSteadyNs{0};
 
 void TimeManager::SetOffsetSeconds(std::int64_t seconds)
 {
+    // 功能: 设置虚拟时间相对系统时间的秒级偏移。
     g_offsetSeconds.store(seconds);
     g_offsetMinutes.store(static_cast<long>(seconds / 60));
 }
@@ -33,12 +34,14 @@ long TimeManager::GetOffsetMinutes()
 
 void TimeManager::ResetOffset()
 {
+    // 功能: 清除虚拟时间偏移，回到系统时间。
     g_offsetMinutes.store(0);
     g_offsetSeconds.store(0);
 }
 
 void TimeManager::SetTestTime(std::time_t fixedTime)
 {
+    // 功能: 测试模式下设置一个会随真实时间推进的固定起点。
     g_testTime.store(fixedTime);
     g_testStartSteadyNs.store(
         std::chrono::duration_cast<std::chrono::nanoseconds>(
@@ -51,8 +54,12 @@ void TimeManager::ClearTestTime()
     g_hasTestTime.store(false);
 }
 
+// 功能: 全项目统一时间入口。
+// 主窗口显示、闹钟调度、编辑校验都应该通过这里取时间。
+// 返回值等于系统时间或测试时间，再加上虚拟时间偏移。
 std::time_t TimeManager::GetCurrentTime()
 {
+    // 功能: 统一返回当前时间，优先测试时间，再叠加虚拟时间偏移。
     using namespace std::chrono;
     std::time_t t;
     if (g_hasTestTime.load())
@@ -80,6 +87,7 @@ std::time_t TimeManager::GetCurrentTime()
 
 std::string TimeManager::GetCurrentTimeString()
 {
+    // 功能: 把统一时间源格式化为可显示字符串。
     std::time_t t = GetCurrentTime();
     std::tm tm;
 #ifdef _WIN32

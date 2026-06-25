@@ -1,4 +1,4 @@
-#include "pch.h"
+﻿#include "pch.h"
 #include "../include/AlarmScheduler.h"
 #include "../include/TimeManager.h"
 #include <algorithm>
@@ -92,6 +92,7 @@ bool AlarmScheduler::ParseFullDateTime(const std::string& token, int& year, int&
 
 bool AlarmScheduler::ParseWeeklyDays(const std::string& setTime, std::vector<int>& days, int& hour, int& minute)
 {
+    // 功能: 解析每周闹钟的星期列表和时间。
     std::istringstream iss(setTime);
     std::string token;
     days.clear();
@@ -116,6 +117,7 @@ bool AlarmScheduler::ParseWeeklyDays(const std::string& setTime, std::vector<int
 
 bool AlarmScheduler::ParseMonthlyDays(const std::string& setTime, std::vector<int>& days, int& hour, int& minute)
 {
+    // 功能: 解析每月闹钟的日期列表和时间。
     std::istringstream iss(setTime);
     std::string token;
     days.clear();
@@ -148,8 +150,12 @@ AlarmScheduler::AlarmScheduler(AlarmManager& manager)
 {
 }
 
+// 功能: 重新计算所有闹钟的 NextTriggerTime。
+// 程序启动、虚拟时间变化、批量修改闹钟后会调用这里。
+// 禁用闹钟会清空触发时间，已过期的单次闹钟会自动关闭。
 void AlarmScheduler::RecalculateAll()
 {
+    // 功能: 重新计算全部闹钟的下一次触发时间。
     time_t current = TimeManager::GetCurrentTime();
     for (auto& alarm : const_cast<std::vector<Alarm>&>(m_manager.GetAlarms()))
     {
@@ -174,6 +180,7 @@ void AlarmScheduler::RecalculateAll()
 
 void AlarmScheduler::RecalculateAlarm(int alarmId)
 {
+    // 功能: 重新计算单个闹钟的下一次触发时间。
     Alarm* alarm = m_manager.GetAlarm(alarmId);
     if (!alarm)
         return;
@@ -190,8 +197,12 @@ void AlarmScheduler::RecalculateAlarm(int alarmId)
     alarm->SnoozeCount = 0;
 }
 
+// 功能: 每秒扫描闹钟是否触发。
+// 只检查启用状态且 NextTriggerTime 有效的闹钟。
+// 命中的闹钟只加入触发列表，不直接弹窗，弹窗由 UI 层统一处理。
 bool AlarmScheduler::Scan()
 {
+    // 功能: 扫描所有启用闹钟，找出已经到点的闹钟。
     m_triggeredAlarms.clear();
     time_t current = TimeManager::GetCurrentTime();
     for (const auto& alarm : m_manager.GetAlarms())
@@ -228,8 +239,12 @@ bool AlarmScheduler::IsAlarmTriggered(int alarmId) const
     return ContainsAlarm(alarmId, m_triggeredAlarms);
 }
 
+// 功能: 确认一个已经触发的闹钟。
+// 单次闹钟确认后关闭；周期闹钟确认后计算下一轮时间。
+// 同时会把该闹钟从当前触发列表中移除。
 bool AlarmScheduler::ConfirmAlarm(int alarmId)
 {
+    // 功能: 确认闹钟；单次闹钟关闭，周期闹钟切到下一次。
     Alarm* alarm = m_manager.GetAlarm(alarmId);
     if (!alarm)
         return false;
@@ -248,8 +263,12 @@ bool AlarmScheduler::ConfirmAlarm(int alarmId)
     return true;
 }
 
+// 功能: 延迟一个已经触发的闹钟。
+// baseTime 表示本次响铃的基准触发时间，避免用用户点击时刻造成累计漂移。
+// 当前实现最多允许延迟两次，超过后由确认逻辑结束本轮提醒。
 bool AlarmScheduler::SnoozeAlarm(int alarmId, int seconds, std::time_t baseTime)
 {
+    // 功能: 延迟当前闹钟，并限制最多延迟两次。
     Alarm* alarm = m_manager.GetAlarm(alarmId);
     if (!alarm)
         return false;
@@ -277,8 +296,12 @@ void AlarmScheduler::ResetTriggeredAlarms()
     m_triggeredAlarms.clear();
 }
 
+// 功能: 根据闹钟模式计算下一次未来触发时间。
+// 单次闹钟只接受未来时间；每天、每周、每月闹钟会跳过已过去的时间点。
+// 返回 0 表示无法计算有效的下一次触发时间。
 std::int64_t AlarmScheduler::CalculateNextTriggerTime(const Alarm& alarm, time_t currentTime)
 {
+    // 功能: 按闹钟模式计算下一次未来触发时间。
     time_t base = currentTime;
     std::tm currentTm = MakeLocalTm(base);
 

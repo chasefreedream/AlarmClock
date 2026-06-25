@@ -1,25 +1,11 @@
 #pragma once
 
-#include "include/Alarm.h"
+#include "include/ReminderManager.h"
 #include "include/AlarmConfig.h"
 #include <ctime>
 #include <vector>
 
 constexpr UINT WM_REMINDER_ACTION = WM_APP + 120;
-enum ReminderAction
-{
-    REMINDER_ACTION_CONFIRM = 1,
-    REMINDER_ACTION_SNOOZE = 2,
-    REMINDER_ACTION_AUTO = 3
-};
-
-struct ReminderListItem
-{
-    int AlarmId = 0;
-    int DisplayNo = 0;
-    Alarm AlarmData;
-    std::time_t TriggerTime = 0;
-};
 
 class CAlarmReminderDlg : public CDialogEx
 {

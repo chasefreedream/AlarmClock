@@ -48,6 +48,9 @@
     <ClInclude Include="include\Alarm.h">
       <Filter>头文件</Filter>
     </ClInclude>
+    <ClInclude Include="include\AlarmEditModel.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
     <ClInclude Include="include\AlarmManager.h">
       <Filter>头文件</Filter>
     </ClInclude>
@@ -61,6 +64,12 @@
       <Filter>头文件</Filter>
     </ClInclude>
     <ClInclude Include="include\TimeManager.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="include\ReminderManager.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="include\AlarmService.h">
       <Filter>头文件</Filter>
     </ClInclude>
   </ItemGroup>
@@ -96,6 +105,12 @@
       <Filter>源文件</Filter>
     </ClCompile>
     <ClCompile Include="src\TimeManager.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ReminderManager.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="src\AlarmService.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
   </ItemGroup>

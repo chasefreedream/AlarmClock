@@ -1,4 +1,4 @@
-#include "pch.h"
+﻿#include "pch.h"
 #include "framework.h"
 #include "AlarmClock.h"
 #include "TimeSettingsDlg.h"
@@ -136,6 +136,7 @@ std::time_t CTimeSettingsDlg::ReadCurrentSelection(const CDateTimeCtrl& dateCtrl
 
 void CTimeSettingsDlg::UpdatePreview()
 {
+    // 功能: 把日期和时分秒输入组合成预览文本。
     if (!m_controlsReady)
         return;
 
@@ -161,6 +162,7 @@ BOOL CTimeSettingsDlg::OnInitDialog()
 {
     CDialogEx::OnInitDialog();
 
+    // 功能: 初始化虚拟时间设置窗口，并显示当前统一时间。
     SetWindowText(L"Virtual Time");
     m_editVirtualTime.SetReadOnly(TRUE);
     m_controlsReady = false;
@@ -216,6 +218,7 @@ void CTimeSettingsDlg::OnTimeEditChanged()
 
 void CTimeSettingsDlg::OnBnClickedButtonResetTime()
 {
+    // 功能: 重置虚拟时间，恢复为系统当前时间。
     TimeManager::ResetOffset();
     m_timeChanged = true;
 
@@ -240,8 +243,12 @@ void CTimeSettingsDlg::OnBnClickedButtonResetTime()
     EndDialog(IDOK);
 }
 
+// 功能: 应用用户选择的虚拟时间。
+// 本项目不修改系统时间，而是计算目标时间与当前系统时间的偏移量。
+// 主窗口收到时间变更后，会重新计算全部闹钟并清空当前提醒。
 void CTimeSettingsDlg::OnBnClickedButtonSetVirtualTime()
 {
+    // 功能: 把用户选择的目标时间转换为系统时间偏移量。
     SYSTEMTIME dateSt = {};
     if (ReadCurrentSelection(m_datePicker, m_hourEdit, m_minuteEdit, m_secondEdit) == 0)
     {

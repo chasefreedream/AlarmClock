@@ -4,7 +4,6 @@
 #include <afxdtctl.h>
 #include <afxcmn.h>
 #include <afxwin.h>
-#include <vector>
 
 class CAlarmEditDlg;
 
@@ -37,9 +36,6 @@ protected:
     virtual BOOL OnInitDialog();
     afx_msg void OnBnClickedOk();
     afx_msg void OnTcnSelchangeMode(NMHDR* pNMHDR, LRESULT* pResult);
-    afx_msg void OnDateOrTimeChanged(NMHDR* pNMHDR, LRESULT* pResult);
-    afx_msg void OnTimeEditChanged();
-    afx_msg void OnListSelectionChanged();
     DECLARE_MESSAGE_MAP()
 
 private:
@@ -54,10 +50,7 @@ private:
     CDialogEx* m_weeklyPage = nullptr;
     CDialogEx* m_monthlyPage = nullptr;
     bool m_controlsReady = false;
-    int m_currentMode = ALARM_ONCE;
-    int m_activePage = 0;
 
-    void SyncModeVisibility(int modeSel);
     void UpdatePreview();
     bool ValidateAndApply();
     void ShowActivePage(int modeSel);

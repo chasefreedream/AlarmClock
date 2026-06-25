@@ -1,0 +1,24 @@
+# Visual Studio build output
+Debug/
+x64/
+*.obj
+*.pdb
+*.idb
+*.ilk
+*.pch
+*.res
+*.tlog
+*.log
+*.exe
+
+# Visual Studio generated/user-local files
+*.aps
+*.user
+
+# Local runtime data and manual exports
+alarms.dat
+config.dat
+alarms.txt
+alarms.csv
+test_*.dat
+test_*.csv

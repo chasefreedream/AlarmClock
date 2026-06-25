@@ -1023,3 +1023,129 @@ AlarmTriggerDlg
 - 第二步再把真正启用的闹钟整体稳定地提到上半区，但不改变组内原有顺序。
 - 最终效果是：启用闹钟在上，关闭闹钟在下；两个分组内部都已经按时间先后排好。
 - 这一规则只影响列表展示顺序，不改变闹钟本身的状态和触发逻辑。
+
+## 2026-06-24 第一阶段前后端分离记录
+
+本阶段先对项目进行了代码学习和结构梳理，随后按“小步修改、逐步验证”的方式完成第一阶段前后端分离。
+
+### 本阶段约定
+
+- 保持现有功能和界面效果不变。
+- 每一步只做有限范围的结构调整。
+- 每一步完成后都进行 `Debug|x64` 编译验证。
+- 不主动修改、删除或覆盖 `alarms.dat` 和 `config.dat`。
+- 后端尽量使用普通 C++ 类型，避免依赖 `CString`、`CDialogEx`、`CListCtrl`、`CButton` 等 MFC 类型。
+- UI 层负责窗口、控件、用户输入、消息框和界面刷新。
+- Backend 层负责闹钟管理、调度、提醒队列、配置、自启动、搜索过滤和业务判断。
+
+### 已完成的结构调整
+
+- 新增 `ReminderManager`，用于管理待提醒队列、提醒去重、提醒确认、延迟和自动处理规则。
+- 将 `ReminderAction`、`ReminderListItem` 等提醒相关通用结构从 UI 头文件迁移到后端。
+- `AlarmClockDlg` 不再直接持有 `m_pendingReminders`。
+- 使用现有 `AutoStartManager` 接管开机自启动注册表操作，UI 层不再直接调用注册表 API。
+- 扩展 `ConfigManager`，由它负责默认配置路径、配置构造、配置读写和虚拟时间偏移应用。
+- 新增 `AlarmService` 作为后端统一入口。
+- `AlarmClockDlg` 不再直接持有 `AlarmManager`、`AlarmScheduler`、`ReminderManager`，改为通过 `AlarmService` 协调。
+- 将闹钟加载、保存、新增、编辑后保存、删除、排序、导出、扫描、确认、延迟等操作逐步收口到 `AlarmService`。
+- 将搜索过滤、一次性闹钟过期判断、模式文本、状态文本、下一次触发时间格式化迁移到 `AlarmService`。
+- 清理了过渡接口，避免 UI 层继续通过 `GetAlarmManager()`、`GetAlarmScheduler()`、`GetReminderManager()` 直接访问底层对象。
+
+### 当前分层状态
+
+UI 层：
+
+- `AlarmClockDlg`
+- `AlarmEditDlg`
+- `AlarmReminderDlg`
+- `TimeSettingsDlg`
+
+后端入口：
+
+- `AlarmService`
+
+后端业务与工具：
+
+- `AlarmManager`
+- `AlarmScheduler`
+- `ReminderManager`
+- `ConfigManager`
+- `AutoStartManager`
+- `TimeManager`
+
+### 当前结论
+
+- 当前项目已经形成比较清晰的前后端分离结构。
+- `AlarmClockDlg` 主要负责界面事件、控件刷新、弹窗和 UI 与后端之间的数据适配。
+- 核心业务逻辑已经明显集中到 Backend 层，已经具备后续 Qt 迁移的基础。
+- 这仍属于第一阶段分离；`AlarmEditDlg` 的编辑规则已在后续补充阶段继续收口到后端，后续如果要进一步推进 Qt 迁移级分离，应继续处理 `AlarmClockDlg`、`TimeSettingsDlg` 等窗口中的业务编排和数据适配。
+
+### 后续建议
+
+- 可新增输入解析、规则校验和显示模型相关后端类。
+- 可进一步设计 ViewModel/DTO，让未来 Qt UI 只负责展示和收集输入。
+- 继续保持“一步修改、一轮编译、一轮运行验证”的节奏。
+
+## 2026-06-25 AlarmEditDlg 前后端分离补充记录
+
+本阶段聚焦 `AlarmEditDlg`，目标是在保持界面效果、交互文案和 `alarms.dat` 二进制格式不变的前提下，将编辑窗口中的闹钟规则、校验、预览和反填逻辑收口到后端。
+
+### 本阶段约定
+
+- 保持当前 MFC 编辑窗口界面不变。
+- 保持 `Alarm` 结构体和 `alarms.dat` 文件格式不变。
+- 只聚焦 `AlarmEditDlg`，不主动重构 `AlarmClockDlg`。
+- 尽量少新增文件，编辑相关后端入口合入现有 `AlarmService`。
+- 每一步完成后进行 `Debug|x64` 编译验证，并手动验证新增和编辑闹钟行为。
+
+### 已完成的结构调整
+
+- 新增 `AlarmEditModel.h`，定义 `AlarmEditInput`、`AlarmEditViewModel`、`AlarmEditBuildResult` 等普通 C++ DTO。
+- 新增 `AlarmService::BuildAlarmEditPreview()`，由后端统一生成 once/daily/weekly/monthly 的 `SetTime` 预览文本。
+- 新增 `AlarmService::BuildAlarmFromEditInput()`，由后端负责编辑输入校验、`SetTime` 生成、`Alarm` 字段写回、新增/编辑状态决策和过期单次闹钟提示。
+- 新增 `AlarmService::BuildAlarmEditViewModel()`，由后端根据已有 `Alarm` 生成编辑窗口反填模型。
+- `AlarmEditDlg::UpdatePreview()` 不再直接拼接 `SetTime` 字符串，只负责读取控件并调用后端预览接口。
+- `AlarmEditDlg::ValidateAndApply()` 不再直接校验业务规则或写 `Alarm` 字段，只负责收集控件输入、调用后端、显示错误/警告并接收结果。
+- `AlarmEditDlg::OnInitDialog()` 不再解析 `Alarm.SetTime`，只负责把后端 ViewModel 写入 MFC 控件。
+- 清理了 `AlarmEditDlg` 中旧的 `ParseWeeklyTokens`、`ParseMonthlyDays`、`ParseTimeHM`、`ParseFullDateTime`、`BuildWeeklyText`、`BuildMonthlyText` 等 UI 层业务 helper。
+- 清理了 `AlarmEditDlg.h` 中未使用的消息函数声明和状态成员。
+
+### 当前 AlarmEditDlg 职责边界
+
+`AlarmEditDlg` 现在主要负责：
+
+- 创建和销毁编辑窗口子页面。
+- 初始化 MFC 控件、页签、列表和 spin 控件。
+- 从控件读取用户输入。
+- 将用户输入组装成 `AlarmEditInput`。
+- 调用 `AlarmService` 获取预览、校验结果和最终 `Alarm`。
+- 显示后端返回的错误和警告消息。
+- 将 `AlarmEditViewModel` 写回日期、时间、星期和月号控件。
+
+`AlarmEditDlg` 不再负责：
+
+- 解析 `SetTime` 字符串。
+- 拼接 once/daily/weekly/monthly 的 `SetTime` 文本。
+- 判断单次闹钟是否已过期。
+- 决定新增闹钟或编辑闹钟的启用/禁用状态。
+- 直接写入 `m_alarm.Name`、`m_alarm.Comment`、`m_alarm.SetTime`、`m_alarm.Mode`、`m_alarm.State`。
+
+### 手动验证清单
+
+- 新增 Once/Daily/Weekly/Monthly 闹钟，确认保存后主列表显示正确。
+- 编辑已有 Once/Daily/Weekly/Monthly 闹钟，确认日期、时分、星期勾选和月号勾选正确反填。
+- 切换页签、修改时分、勾选星期/月号时，确认预览文本正常刷新。
+- 空名称提示 `Please enter a name.`。
+- Once 非法日期时间提示 `Please select a valid date and time.`。
+- Daily 非法时分提示 `Please select a valid time.`。
+- Weekly 未勾选星期或时分非法时提示 `Please choose at least one weekday and a valid time.`。
+- Monthly 未勾选日期或时分非法时提示 `Please choose at least one day and a valid time.`。
+- Once 设置为过去时间时提示 `This once alarm has already passed. It will be saved as disabled.`，保存后状态为 `Disable`。
+- 关闭程序后重新打开，确认已保存闹钟仍能正确显示和反填。
+
+### 当前结论
+
+- `AlarmEditDlg` 已经完成 Qt 迁移准备意义上的前后端分离。
+- 编辑窗口业务规则已集中到 `AlarmService` 和 `AlarmEditModel` 相关 DTO。
+- `AlarmEditDlg` 仍然保留必要的 MFC 控件辅助函数，例如控件读写、列表勾选、页面切换和消息框，这些属于 UI 适配层职责。
+- 后续如果继续推进，应另起阶段处理 `AlarmClockDlg` 的主流程编排和显示模型。

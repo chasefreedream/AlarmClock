@@ -1,14 +1,10 @@
-#include "pch.h"
+﻿#include "pch.h"
 #include "framework.h"
 #include "AlarmClock.h"
 #include "AlarmEditDlg.h"
-#include "include/TimeManager.h"
+#include "include/AlarmService.h"
 #include <afxdtctl.h>
 #include <atlconv.h>
-#include <algorithm>
-#include <cctype>
-#include <sstream>
-#include <string>
 #include <vector>
 
 CAlarmEditPageDlg::CAlarmEditPageDlg(UINT templateId, CAlarmEditDlg* owner)
@@ -89,113 +85,6 @@ namespace
         SYSTEMTIME copy = st;
         if (parent)
             parent->SendDlgItemMessage(dateId, DTM_SETSYSTEMTIME, GDT_VALID, reinterpret_cast<LPARAM>(&copy));
-    }
-
-    bool IsDigitsOnly(const std::string& value)
-    {
-        return !value.empty() && std::all_of(value.begin(), value.end(), [](unsigned char c) { return std::isdigit(c) != 0; });
-    }
-
-    int WeekdayToIndex(const std::string& token)
-    {
-        std::string lower = token;
-        std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-
-        if (lower == "sun" || lower == "sunday") return 0;
-        if (lower == "mon" || lower == "monday") return 1;
-        if (lower == "tue" || lower == "tuesday") return 2;
-        if (lower == "wed" || lower == "wednesday") return 3;
-        if (lower == "thu" || lower == "thursday") return 4;
-        if (lower == "fri" || lower == "friday") return 5;
-        if (lower == "sat" || lower == "saturday") return 6;
-        if (IsDigitsOnly(token))
-        {
-            int day = std::stoi(token);
-            if (day == 7)
-                return 0;
-            if (day >= 1 && day <= 6)
-                return day;
-        }
-        return -1;
-    }
-
-    CString FormatDateTimeString(const SYSTEMTIME& dateSt, const SYSTEMTIME& timeSt)
-    {
-        CString result;
-        result.Format(L"%04d-%02d-%02d %02d:%02d",
-            dateSt.wYear, dateSt.wMonth, dateSt.wDay, timeSt.wHour, timeSt.wMinute);
-        return result;
-    }
-
-    CString FormatTimeOnlyString(int hour, int minute)
-    {
-        CString result;
-        result.Format(L"%02d:%02d", hour, minute);
-        return result;
-    }
-
-    std::vector<CString> ParseWeeklyTokens(const CString& text)
-    {
-        CStringA utf8(text);
-        std::istringstream iss(utf8.GetString());
-        std::string token;
-        std::vector<CString> result;
-        while (iss >> token)
-        {
-            if (token.find(':') != std::string::npos)
-                continue;
-            int idx = WeekdayToIndex(token);
-            if (idx >= 0)
-                result.emplace_back(kWeekdayText[idx]);
-        }
-        return result;
-    }
-
-    std::vector<int> ParseMonthlyDays(const CString& text)
-    {
-        CStringA utf8(text);
-        std::istringstream iss(utf8.GetString());
-        std::string token;
-        std::vector<int> result;
-        while (iss >> token)
-        {
-            if (token.find(':') != std::string::npos)
-                continue;
-            if (IsDigitsOnly(token))
-            {
-                int day = std::stoi(token);
-                if (day >= 1 && day <= 31)
-                    result.push_back(day);
-            }
-        }
-        return result;
-    }
-
-    bool ParseTimeHM(const CString& text, int& hour, int& minute)
-    {
-        CStringA utf8(text);
-        return sscanf_s(utf8.GetString(), "%d:%d", &hour, &minute) == 2
-            && hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
-    }
-
-    bool ParseFullDateTime(const CString& text, int& year, int& month, int& day, int& hour, int& minute)
-    {
-        CStringA utf8(text);
-        if (sscanf_s(utf8.GetString(), "%d-%d-%d %d:%d", &year, &month, &day, &hour, &minute) != 5)
-            return false;
-        return year >= 1900 && month >= 1 && month <= 12 && day >= 1 && day <= 31 && hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
-    }
-
-    time_t MakeTime(int year, int month, int day, int hour, int minute)
-    {
-        std::tm tm = {};
-        tm.tm_year = year - 1900;
-        tm.tm_mon = month - 1;
-        tm.tm_mday = day;
-        tm.tm_hour = hour;
-        tm.tm_min = minute;
-        tm.tm_sec = 0;
-        return std::mktime(&tm);
     }
 
     void EnsureCheckListView(CWnd* parent, int listId)
@@ -288,90 +177,6 @@ namespace
         }
     }
 
-    std::time_t GetCurrentDateTimeOnly()
-    {
-        return TimeManager::GetCurrentTime();
-    }
-
-    SYSTEMTIME TimeToSystemTime(std::time_t t)
-    {
-        std::tm tm = {};
-#ifdef _WIN32
-        localtime_s(&tm, &t);
-#else
-        localtime_r(&t, &tm);
-#endif
-        SYSTEMTIME st = {};
-        st.wYear = static_cast<WORD>(tm.tm_year + 1900);
-        st.wMonth = static_cast<WORD>(tm.tm_mon + 1);
-        st.wDay = static_cast<WORD>(tm.tm_mday);
-        st.wHour = static_cast<WORD>(tm.tm_hour);
-        st.wMinute = static_cast<WORD>(tm.tm_min);
-        st.wSecond = static_cast<WORD>(tm.tm_sec);
-        return st;
-    }
-
-    CString BuildWeeklyText(CWnd* parent, int listId, int hourId, int minuteId)
-    {
-        std::vector<int> selected;
-        if (!GetCheckedItems(parent, listId, selected))
-            return L"";
-
-        int hour = 0;
-        int minute = 0;
-        if (!ReadNumber(parent, hourId, 0, 23, hour) || !ReadNumber(parent, minuteId, 0, 59, minute))
-            return L"";
-
-        std::vector<CString> tokens;
-        for (int idx : selected)
-        {
-            if (idx >= 0 && idx < 7)
-                tokens.emplace_back(kWeekdayText[idx]);
-        }
-
-        CString result;
-        for (size_t i = 0; i < tokens.size(); ++i)
-        {
-            if (i > 0)
-                result += L" ";
-            result += tokens[i];
-        }
-        if (!result.IsEmpty())
-        {
-            result += L" ";
-            result += FormatTimeOnlyString(hour, minute);
-        }
-        return result;
-    }
-
-    CString BuildMonthlyText(CWnd* parent, int listId, int hourId, int minuteId)
-    {
-        std::vector<int> selected;
-        if (!GetCheckedItems(parent, listId, selected))
-            return L"";
-
-        int hour = 0;
-        int minute = 0;
-        if (!ReadNumber(parent, hourId, 0, 23, hour) || !ReadNumber(parent, minuteId, 0, 59, minute))
-            return L"";
-
-        CString result;
-        for (size_t i = 0; i < selected.size(); ++i)
-        {
-            CString token;
-            token.Format(L"%d", selected[i] + 1);
-            if (i > 0)
-                result += L" ";
-            result += token;
-        }
-        if (!result.IsEmpty())
-        {
-            result += L" ";
-            result += FormatTimeOnlyString(hour, minute);
-        }
-        return result;
-    }
-
     void SetSpinRange(CWnd* parent, int spinId, int minValue, int maxValue, int buddyId)
     {
         if (!parent)
@@ -439,12 +244,6 @@ void CAlarmEditDlg::ShowActivePage(int modeSel)
         if (pages[i] && pages[i]->GetSafeHwnd())
             pages[i]->ShowWindow(i == modeSel ? SW_SHOW : SW_HIDE);
     }
-    m_activePage = modeSel;
-}
-
-void CAlarmEditDlg::SyncModeVisibility(int modeSel)
-{
-    ShowActivePage(modeSel);
 }
 
 void CAlarmEditDlg::RequestPreviewRefresh()
@@ -453,6 +252,7 @@ void CAlarmEditDlg::RequestPreviewRefresh()
 }
 
 BOOL CAlarmEditDlg::OnInitDialog()
+
 {
     CDialogEx::OnInitDialog();
 
@@ -513,102 +313,41 @@ BOOL CAlarmEditDlg::OnInitDialog()
     PopulateWeeklyList(m_weeklyPage, IDC_WEEKLY_LIST);
     PopulateMonthlyList(m_monthlyPage, IDC_MONTHLY_LIST);
 
-    std::time_t now = GetCurrentDateTimeOnly();
-    SYSTEMTIME current = TimeToSystemTime(now);
-    CString alarmText(CA2W(m_alarm.SetTime));
-
-    SYSTEMTIME onceDate = current;
-    int onceHour = current.wHour;
-    int onceMinute = current.wMinute;
-    int dailyHour = current.wHour;
-    int dailyMinute = current.wMinute;
-    int weeklyHour = current.wHour;
-    int weeklyMinute = current.wMinute;
-    int monthlyHour = current.wHour;
-    int monthlyMinute = current.wMinute;
-
-    std::vector<CString> weeklyTokens;
-    std::vector<int> monthlyDays;
-
-    switch (m_alarm.Mode)
-    {
-    case ALARM_ONCE:
-    {
-        int onceYear = 0, onceMonth = 0, onceDay = 0;
-        if (ParseFullDateTime(alarmText, onceYear, onceMonth, onceDay, onceHour, onceMinute))
-        {
-            onceDate.wYear = static_cast<WORD>(onceYear);
-            onceDate.wMonth = static_cast<WORD>(onceMonth);
-            onceDate.wDay = static_cast<WORD>(onceDay);
-        }
-        break;
-    }
-    case ALARM_DAILY:
-        ParseTimeHM(alarmText, dailyHour, dailyMinute);
-        break;
-    case ALARM_WEEKLY:
-        weeklyTokens = ParseWeeklyTokens(alarmText);
-        {
-            CStringA narrow(alarmText);
-            std::istringstream iss(narrow.GetString());
-            std::string token;
-            while (iss >> token)
-            {
-                if (token.find(':') != std::string::npos && ParseTimeHM(CString(token.c_str()), weeklyHour, weeklyMinute))
-                    break;
-            }
-        }
-        break;
-    case ALARM_MONTHLY:
-        monthlyDays = ParseMonthlyDays(alarmText);
-        {
-            CStringA narrow(alarmText);
-            std::istringstream iss(narrow.GetString());
-            std::string token;
-            while (iss >> token)
-            {
-                if (token.find(':') != std::string::npos && ParseTimeHM(CString(token.c_str()), monthlyHour, monthlyMinute))
-                    break;
-            }
-        }
-        break;
-    default:
-        break;
-    }
+    AlarmEditViewModel model = AlarmService::BuildAlarmEditViewModel(m_alarm);
+    SYSTEMTIME onceDate = {};
+    onceDate.wYear = static_cast<WORD>(model.Once.Year);
+    onceDate.wMonth = static_cast<WORD>(model.Once.Month);
+    onceDate.wDay = static_cast<WORD>(model.Once.Day);
 
     WriteDateTime(m_oncePage, IDC_DYNAMIC_DATE, onceDate);
-    WriteNumber(m_oncePage, IDC_ONCE_HOUR, onceHour);
-    WriteNumber(m_oncePage, IDC_ONCE_MINUTE, onceMinute);
-    WriteNumber(m_dailyPage, IDC_ONCE_HOUR, dailyHour);
-    WriteNumber(m_dailyPage, IDC_ONCE_MINUTE, dailyMinute);
-    WriteNumber(m_weeklyPage, IDC_WEEKLY_HOUR, weeklyHour);
-    WriteNumber(m_weeklyPage, IDC_WEEKLY_MINUTE, weeklyMinute);
-    WriteNumber(m_monthlyPage, IDC_MONTHLY_HOUR, monthlyHour);
-    WriteNumber(m_monthlyPage, IDC_MONTHLY_MINUTE, monthlyMinute);
+    WriteNumber(m_oncePage, IDC_ONCE_HOUR, model.Once.Hour);
+    WriteNumber(m_oncePage, IDC_ONCE_MINUTE, model.Once.Minute);
+    WriteNumber(m_dailyPage, IDC_ONCE_HOUR, model.Daily.Hour);
+    WriteNumber(m_dailyPage, IDC_ONCE_MINUTE, model.Daily.Minute);
+    WriteNumber(m_weeklyPage, IDC_WEEKLY_HOUR, model.Weekly.Hour);
+    WriteNumber(m_weeklyPage, IDC_WEEKLY_MINUTE, model.Weekly.Minute);
+    WriteNumber(m_monthlyPage, IDC_MONTHLY_HOUR, model.Monthly.Hour);
+    WriteNumber(m_monthlyPage, IDC_MONTHLY_MINUTE, model.Monthly.Minute);
 
-    auto selectWeekday = [this](const CString& token)
+    if (m_weeklyPage && m_weeklyPage->GetSafeHwnd())
     {
-        if (!m_weeklyPage || !m_weeklyPage->GetSafeHwnd())
-            return;
-        for (int i = 0; i < 7; ++i)
+        for (int index : model.Weekly.Weekdays)
         {
-            if (token == kWeekdayText[i])
-                ListView_SetCheckState(GetListHwnd(m_weeklyPage, IDC_WEEKLY_LIST), i, TRUE);
+            if (index >= 0 && index < 7)
+                ListView_SetCheckState(GetListHwnd(m_weeklyPage, IDC_WEEKLY_LIST), index, TRUE);
         }
-    };
-    for (const auto& token : weeklyTokens)
-        selectWeekday(token);
+    }
 
     if (m_monthlyPage && m_monthlyPage->GetSafeHwnd())
     {
-        for (int day : monthlyDays)
+        for (int day : model.Monthly.Days)
         {
             if (day >= 1 && day <= 31)
                 ListView_SetCheckState(GetListHwnd(m_monthlyPage, IDC_MONTHLY_LIST), day - 1, TRUE);
         }
     }
 
-    int modeIndex = m_alarm.Mode;
+    int modeIndex = model.Mode;
     if (modeIndex < 0)
         modeIndex = 0;
     if (modeIndex > ALARM_MONTHLY)
@@ -637,7 +376,9 @@ void CAlarmEditDlg::UpdatePreview()
         return;
 
     int modeSel = m_tabMode.GetCurSel();
-    CString preview;
+    AlarmEditInput input;
+    input.Mode = modeSel;
+    bool hasInput = false;
 
     if (modeSel == ALARM_ONCE && m_oncePage)
     {
@@ -647,10 +388,12 @@ void CAlarmEditDlg::UpdatePreview()
             int hour = 0, minute = 0;
             if (ReadNumber(m_oncePage, IDC_ONCE_HOUR, 0, 23, hour) && ReadNumber(m_oncePage, IDC_ONCE_MINUTE, 0, 59, minute))
             {
-                SYSTEMTIME timeSt = {};
-                timeSt.wHour = static_cast<WORD>(hour);
-                timeSt.wMinute = static_cast<WORD>(minute);
-                preview = FormatDateTimeString(dateSt, timeSt);
+                input.Once.Year = dateSt.wYear;
+                input.Once.Month = dateSt.wMonth;
+                input.Once.Day = dateSt.wDay;
+                input.Once.Hour = hour;
+                input.Once.Minute = minute;
+                hasInput = true;
             }
         }
     }
@@ -658,17 +401,45 @@ void CAlarmEditDlg::UpdatePreview()
     {
         int hour = 0, minute = 0;
         if (ReadNumber(m_dailyPage, IDC_ONCE_HOUR, 0, 23, hour) && ReadNumber(m_dailyPage, IDC_ONCE_MINUTE, 0, 59, minute))
-            preview = FormatTimeOnlyString(hour, minute);
+        {
+            input.Daily.Hour = hour;
+            input.Daily.Minute = minute;
+            hasInput = true;
+        }
     }
     else if (modeSel == ALARM_WEEKLY && m_weeklyPage)
     {
-        preview = BuildWeeklyText(m_weeklyPage, IDC_WEEKLY_LIST, IDC_WEEKLY_HOUR, IDC_WEEKLY_MINUTE);
+        std::vector<int> selected;
+        int hour = 0, minute = 0;
+        if (GetCheckedItems(m_weeklyPage, IDC_WEEKLY_LIST, selected) &&
+            ReadNumber(m_weeklyPage, IDC_WEEKLY_HOUR, 0, 23, hour) &&
+            ReadNumber(m_weeklyPage, IDC_WEEKLY_MINUTE, 0, 59, minute))
+        {
+            input.Weekly.Weekdays = selected;
+            input.Weekly.Hour = hour;
+            input.Weekly.Minute = minute;
+            hasInput = true;
+        }
     }
     else if (modeSel == ALARM_MONTHLY && m_monthlyPage)
     {
-        preview = BuildMonthlyText(m_monthlyPage, IDC_MONTHLY_LIST, IDC_MONTHLY_HOUR, IDC_MONTHLY_MINUTE);
+        std::vector<int> selected;
+        int hour = 0, minute = 0;
+        if (GetCheckedItems(m_monthlyPage, IDC_MONTHLY_LIST, selected) &&
+            ReadNumber(m_monthlyPage, IDC_MONTHLY_HOUR, 0, 23, hour) &&
+            ReadNumber(m_monthlyPage, IDC_MONTHLY_MINUTE, 0, 59, minute))
+        {
+            for (int index : selected)
+                input.Monthly.Days.push_back(index + 1);
+            input.Monthly.Hour = hour;
+            input.Monthly.Minute = minute;
+            hasInput = true;
+        }
     }
 
+    CString preview;
+    if (hasInput)
+        preview = CString(CA2W(AlarmService::BuildAlarmEditPreview(input).c_str()));
     m_editTime.SetWindowText(preview);
 }
 
@@ -678,116 +449,78 @@ bool CAlarmEditDlg::ValidateAndApply()
     m_editName.GetWindowText(name);
     m_editNotes.GetWindowText(notes);
 
-    if (name.IsEmpty())
-    {
-        AfxMessageBox(L"Please enter a name.", MB_OK | MB_ICONWARNING);
-        return false;
-    }
-
     int modeSel = m_tabMode.GetCurSel();
     if (modeSel < 0)
         modeSel = ALARM_ONCE;
 
-    CString timeText;
-    bool oncePassed = false;
+    AlarmEditInput input;
+    input.Name = CW2A(name);
+    input.Comment = CW2A(notes);
+    input.Mode = modeSel;
+
     if (modeSel == ALARM_ONCE && m_oncePage)
     {
         SYSTEMTIME dateSt = {};
         int hour = 0, minute = 0;
-        if (!ReadDateTime(m_oncePage, IDC_DYNAMIC_DATE, dateSt) ||
-            !ReadNumber(m_oncePage, IDC_ONCE_HOUR, 0, 23, hour) ||
-            !ReadNumber(m_oncePage, IDC_ONCE_MINUTE, 0, 59, minute))
+        if (ReadDateTime(m_oncePage, IDC_DYNAMIC_DATE, dateSt) &&
+            ReadNumber(m_oncePage, IDC_ONCE_HOUR, 0, 23, hour) &&
+            ReadNumber(m_oncePage, IDC_ONCE_MINUTE, 0, 59, minute))
         {
-            AfxMessageBox(L"Please select a valid date and time.", MB_OK | MB_ICONWARNING);
-            return false;
-        }
-
-        SYSTEMTIME timeSt = {};
-        timeSt.wHour = static_cast<WORD>(hour);
-        timeSt.wMinute = static_cast<WORD>(minute);
-        timeText = FormatDateTimeString(dateSt, timeSt);
-        if (MakeTime(dateSt.wYear, dateSt.wMonth, dateSt.wDay, hour, minute) <= TimeManager::GetCurrentTime())
-        {
-            oncePassed = true;
+            input.Once.Year = dateSt.wYear;
+            input.Once.Month = dateSt.wMonth;
+            input.Once.Day = dateSt.wDay;
+            input.Once.Hour = hour;
+            input.Once.Minute = minute;
         }
     }
     else if (modeSel == ALARM_DAILY && m_dailyPage)
     {
         int hour = 0, minute = 0;
-        if (!ReadNumber(m_dailyPage, IDC_ONCE_HOUR, 0, 23, hour) ||
-            !ReadNumber(m_dailyPage, IDC_ONCE_MINUTE, 0, 59, minute))
+        if (ReadNumber(m_dailyPage, IDC_ONCE_HOUR, 0, 23, hour) &&
+            ReadNumber(m_dailyPage, IDC_ONCE_MINUTE, 0, 59, minute))
         {
-            AfxMessageBox(L"Please select a valid time.", MB_OK | MB_ICONWARNING);
-            return false;
+            input.Daily.Hour = hour;
+            input.Daily.Minute = minute;
         }
-        timeText = FormatTimeOnlyString(hour, minute);
     }
     else if (modeSel == ALARM_WEEKLY && m_weeklyPage)
     {
-        timeText = BuildWeeklyText(m_weeklyPage, IDC_WEEKLY_LIST, IDC_WEEKLY_HOUR, IDC_WEEKLY_MINUTE);
-        if (timeText.IsEmpty())
+        std::vector<int> selected;
+        int hour = 0, minute = 0;
+        if (GetCheckedItems(m_weeklyPage, IDC_WEEKLY_LIST, selected) &&
+            ReadNumber(m_weeklyPage, IDC_WEEKLY_HOUR, 0, 23, hour) &&
+            ReadNumber(m_weeklyPage, IDC_WEEKLY_MINUTE, 0, 59, minute))
         {
-            AfxMessageBox(L"Please choose at least one weekday and a valid time.", MB_OK | MB_ICONWARNING);
-            return false;
+            input.Weekly.Weekdays = selected;
+            input.Weekly.Hour = hour;
+            input.Weekly.Minute = minute;
         }
     }
     else if (modeSel == ALARM_MONTHLY && m_monthlyPage)
     {
-        timeText = BuildMonthlyText(m_monthlyPage, IDC_MONTHLY_LIST, IDC_MONTHLY_HOUR, IDC_MONTHLY_MINUTE);
-        if (timeText.IsEmpty())
+        std::vector<int> selected;
+        int hour = 0, minute = 0;
+        if (GetCheckedItems(m_monthlyPage, IDC_MONTHLY_LIST, selected) &&
+            ReadNumber(m_monthlyPage, IDC_MONTHLY_HOUR, 0, 23, hour) &&
+            ReadNumber(m_monthlyPage, IDC_MONTHLY_MINUTE, 0, 59, minute))
         {
-            AfxMessageBox(L"Please choose at least one day and a valid time.", MB_OK | MB_ICONWARNING);
-            return false;
+            for (int index : selected)
+                input.Monthly.Days.push_back(index + 1);
+            input.Monthly.Hour = hour;
+            input.Monthly.Minute = minute;
         }
     }
-    else
+
+    AlarmEditBuildResult result = AlarmService::BuildAlarmFromEditInput(input, m_alarm, m_isEdit);
+    if (!result.Success)
     {
-        AfxMessageBox(L"Unknown alarm mode.", MB_OK | MB_ICONWARNING);
+        AfxMessageBox(CA2W(result.ErrorMessage.c_str()), MB_OK | MB_ICONWARNING);
         return false;
     }
 
-    CW2A nameA(name);
-    strncpy_s(m_alarm.Name, nameA, _TRUNCATE);
-    CW2A notesA(notes);
-    strncpy_s(m_alarm.Comment, notesA, _TRUNCATE);
-    CW2A timeA(timeText);
-    strncpy_s(m_alarm.SetTime, timeA, _TRUNCATE);
-    m_alarm.Mode = modeSel;
-
-    if (!m_isEdit)
-    {
-        if (m_alarm.Mode == ALARM_ONCE)
-        {
-            int year = 0, month = 0, day = 0, hour = 0, minute = 0;
-            if (ParseFullDateTime(timeText, year, month, day, hour, minute) &&
-                MakeTime(year, month, day, hour, minute) <= TimeManager::GetCurrentTime())
-            {
-                m_alarm.State = ALARM_DISABLE;
-            }
-            else
-            {
-                m_alarm.State = ALARM_ENABLE;
-            }
-        }
-        else
-        {
-            m_alarm.State = ALARM_ENABLE;
-        }
-    }
-    else if (m_alarm.Mode == ALARM_ONCE && m_alarm.State == ALARM_ENABLE)
-    {
-        int year = 0, month = 0, day = 0, hour = 0, minute = 0;
-        if (ParseFullDateTime(timeText, year, month, day, hour, minute) &&
-            MakeTime(year, month, day, hour, minute) <= TimeManager::GetCurrentTime())
-        {
-            m_alarm.State = ALARM_DISABLE;
-        }
-    }
-
-    if (oncePassed && m_alarm.Mode == ALARM_ONCE && m_alarm.State == ALARM_DISABLE)
-    {
-        AfxMessageBox(L"This once alarm has already passed. It will be saved as disabled.", MB_OK | MB_ICONWARNING);
-    }
+    m_alarm = result.AlarmData;
+    if (!result.WarningMessage.empty())
+        AfxMessageBox(CA2W(result.WarningMessage.c_str()), MB_OK | MB_ICONWARNING);
 
     return true;
 }
